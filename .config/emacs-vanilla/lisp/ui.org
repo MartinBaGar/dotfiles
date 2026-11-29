@@ -50,7 +50,7 @@ are hooked to =enable-theme-functions= and frame creation, scoped to
 graphical frames, and leave =:box= untouched so =spacious-padding= can
 manage tab-bar padding cleanly.
 #+begin_src emacs-lisp
-(add-to-list 'default-frame-alist '(font . "Iosevka Term-12:weight=medium"))
+(add-to-list 'default-frame-alist '(font . "JetBrainsMono Nerd Font Mono-12:weight=normal"))
 
 (defun my/apply-face-overrides (&optional frame)
   "(Re)apply font and minimal underline tab-bar faces after theme load or frame creation."
@@ -58,9 +58,9 @@ manage tab-bar padding cleanly.
     (when (display-graphic-p frame)
       (with-selected-frame frame
         (set-face-attribute 'fixed-pitch frame
-                            :family "Iosevka Term"
+                            :family "JetBrainsMono Nerd Font Mono"
                             :height 1.0
-                            :weight 'medium)
+                            :weight 'normal)
 
         (set-face-attribute 'variable-pitch frame
                             :family "Montserrat"
@@ -147,41 +147,286 @@ definitions without fighting =my/apply-face-overrides=.
 ownership of =tab-bar-mode= activation cleanly on startup.
 #+begin_src emacs-lisp
 ;; 1. Configure the native Tab Bar
+(defvar my/tab-use-remote-host-icons nil
+  "When non-nil, use `my/tab-remote-host-icons' for known SSH hosts.
+When nil, always fall back to `nf-cod-remote' + host tag.")
+
+(defvar my/tab-remote-host-icons
+  '(("charon"  . ("nf-md-gpu"    . nerd-icons-green))
+    ("harambe" . ("nf-md-server" . nerd-icons-purple))
+    ("jeanzay" . ("nf-md-lan"    . nerd-icons-orange))
+    ("circe"   . ("nf-md-chip"   . nerd-icons-cyan)))
+  "Alist mapping SSH hostnames to (NERD-ICON-NAME . FACE).")
+
+(defvar my/tab-remote-host-style 'initials
+  "How to render the SSH hostname when falling back to the tag display:
+- `full'     : full short hostname (e.g. \"harambe\")
+- `abbrev'   : first `my/tab-remote-host-abbrev-length' chars (e.g. \"har\")
+- `initials' : first letter of hyphen/underscore words, or 3-char abbrev (e.g. \"jz\")")
+
+(defvar my/tab-remote-host-abbrev-length 3
+  "Number of characters to keep when `my/tab-remote-host-style' is `abbrev'.")
+
+(defun my/tab--format-host-tag (host)
+  "Format HOST string according to `my/tab-remote-host-style'."
+  (let* ((clean (car (split-string (or host "ssh") "\\.")))
+         (parts (split-string clean "[-_]+" t)))
+    (pcase my/tab-remote-host-style
+      ('full clean)
+      ('initials
+       (if (> (length parts) 1)
+           (mapconcat (lambda (s) (substring s 0 1)) parts "")
+         (substring clean 0 (min my/tab-remote-host-abbrev-length (length clean)))))
+      (_ ; 'abbrev
+       (substring clean 0 (min my/tab-remote-host-abbrev-length (length clean)))))))
+
+(defun my/tab--render-remote-prefix (host)
+  "Return custom host icon if enabled and matched, otherwise `nf-cod-remote' + tag."
+  (let ((entry (and my/tab-use-remote-host-icons
+                    my/tab-remote-host-icons
+                    (assoc-string host my/tab-remote-host-icons t))))
+    (if-let* ((icon-name (cadr entry))
+              (icon-face (cddr entry)))
+        (nerd-icons-mdicon icon-name :face icon-face)
+      (concat (nerd-icons-codicon "nf-cod-remote" :face 'nerd-icons-orange)
+              " "
+              (propertize (my/tab--format-host-tag host) 'face '(:height 0.78))))))
+
+(defun my/tab-dynamic-name ()
+  "Pure function computing dynamic tab name without calling `tab-bar-tabs-function'."
+  (let ((dir default-directory))
+    (cond
+     ((and dir (file-remote-p dir))
+      (let* ((host (or (file-remote-p dir 'host) "ssh"))
+             (localpath (directory-file-name
+                         (or (file-remote-p dir 'localname) "~")))
+             (leaf (file-name-nondirectory localpath)))
+        (format "remote:%s:%s" host (if (string-empty-p leaf) "~" leaf))))
+     (t
+      (let* ((d (or dir default-directory))
+             (proj (project-current nil d))
+             (root (if proj (project-root proj) d))
+             (leaf (file-name-nondirectory (directory-file-name root))))
+        (if (string-empty-p leaf) "~" leaf))))))
+
+(defun my/tab--workspace-dirty-p (tab-index)
+  "Return non-nil if any file-visiting buffer in 1-based TAB-INDEX is modified."
+  (seq-some (lambda (buf)
+              (and (buffer-live-p buf)
+                   (buffer-file-name buf)
+                   (buffer-modified-p buf)))
+            (tabspaces--buffer-list nil tab-index)))
+
+(defun my/tab-bar-tab-name-format (tab i)
+  "Render TAB with persistent home/remote icon and unsaved-buffer indicator."
+  (let* ((current-p (eq (car tab) 'current-tab))
+         (explicit-p (alist-get 'explicit-name tab))
+         (raw-name (alist-get 'name tab))
+         (face (if current-p 'tab-bar-tab 'tab-bar-tab-inactive))
+         (hint (if tab-bar-tab-hints (format "%d " i) ""))
+         (cur-dir (and current-p default-directory))
+         (is-remote (or (string-prefix-p "remote:" raw-name)
+                        (and cur-dir (file-remote-p cur-dir))))
+         (prefix
+          (if is-remote
+              (let ((host (cond
+                           ((string-prefix-p "remote:" raw-name)
+                            (cadr (split-string raw-name ":")))
+                           ((and cur-dir (file-remote-p cur-dir))
+                            (file-remote-p cur-dir 'host))
+                           (t "ssh"))))
+                (my/tab--render-remote-prefix host))
+            (nerd-icons-codicon "nf-cod-home" :face 'nerd-icons-blue)))
+         (display-name
+          (cond
+           ((string-prefix-p "remote:" raw-name)
+            (mapconcat #'identity (cddr (split-string raw-name ":")) ":"))
+           (explicit-p raw-name)
+           (t raw-name)))
+         (dirty-p (and (bound-and-true-p tabspaces-mode)
+                       (my/tab--workspace-dirty-p i)))
+         (badge (if dirty-p
+                    (propertize " •" 'face 'warning)
+                  ""))
+         (str (format " %s%s %s%s " hint prefix display-name badge)))
+    (add-face-text-property 0 (length str) face 'append str)
+    str))
+
+(define-advice tab-rename (:around (orig-fn name &optional tab-number) my/preserve-remote-tag)
+  "Keep remote host prefix encoded when renaming a remote tab."
+  (let ((host (and (file-remote-p default-directory)
+                   (file-remote-p default-directory 'host))))
+    (funcall orig-fn
+             (if (and host (not (string-empty-p name))
+                      (not (string-prefix-p "remote:" name)))
+                 (format "remote:%s:%s" host name)
+               name)
+             tab-number)))
+
+(defun my/tab-new-scratch-in-dir ()
+  "Create a fresh *scratch* buffer inheriting the current `default-directory'."
+  (let ((dir default-directory)
+        (buf (generate-new-buffer "*scratch*")))
+    (with-current-buffer buf
+      (lisp-interaction-mode)
+      (setq default-directory dir))
+    buf))
+
+(defun my/tab-new-rightmost (&optional name)
+  "Open a new tab at the far right using built-in `tab-new'."
+  (interactive (list (when current-prefix-arg (read-string "Fixed tab name: "))))
+  (let ((tab-bar-new-tab-to 'rightmost))
+    (tab-new))
+  (when (and name (not (string-empty-p name)))
+    (tab-rename name)))
+
+(defun my/tab-unlock-name ()
+  "Clear `explicit-name' on the current tab so `tab-bar-tab-name-function' resumes."
+  (interactive)
+  (let ((tab (assq 'current-tab (funcall tab-bar-tabs-function))))
+    (when tab
+      (setf (alist-get 'explicit-name tab) nil)
+      (setf (alist-get 'name tab) (my/tab-dynamic-name))))
+  (force-mode-line-update t)
+  (tab-bar--update-tab-bar-lines))
+
+(defun my/tabspace-clone-buffer ()
+  "Clone current buffer as an independent indirect buffer in this tabspace."
+  (interactive)
+  (let ((clone (clone-indirect-buffer nil t)))
+    (switch-to-buffer clone)))
+
+(defun my/tabspace-isolate-current-buffer ()
+  "Remove current buffer from all other tabspaces, keeping it only in this tab."
+  (interactive)
+  (let* ((buf (current-buffer))
+         (orig-index (1+ (tab-bar--current-tab-index)))
+         (total (length (tab-bar-tabs)))
+         (removed-count 0)
+         (inhibit-redisplay t))
+    (save-window-excursion
+      (dotimes (i total)
+        (let ((idx (1+ i)))
+          (unless (= idx orig-index)
+            (tab-bar-select-tab idx)
+            (when (memq buf (tabspaces--buffer-list))
+              (tabspaces-remove-selected-buffer buf)
+              (cl-incf removed-count)))))
+      (tab-bar-select-tab orig-index))
+    (switch-to-buffer buf)
+    (tab-bar--update-tab-bar-lines)
+    (if (> removed-count 0)
+        (message "Isolated %s (removed from %d other tab%s)"
+                 (buffer-name buf) removed-count (if (= removed-count 1) "" "s"))
+      (message "%s is already exclusive to this tab" (buffer-name buf)))))
+
 (use-package tab-bar
   :ensure nil
+  :after nerd-icons
   :custom
-  (tab-bar-show 1)                        ; Only show the bar if > 1 tab is open
-  (tab-bar-close-button-show nil)         ; Hide the [X] for a cleaner UI
-  (tab-bar-new-tab-choice "*scratch*")    ; New tabs start clean
-  (tab-bar-tab-hints t)
-  (tab-bar-separator "  ")                ; Subtle spacing between minimal tabs
+  (tab-bar-show 1)
+  (tab-bar-history-mode 1)
+  (tab-bar-close-button-show nil)
+  (tab-bar-new-tab-choice #'my/tab-new-scratch-in-dir)
+  (tab-bar-new-tab-to 'right)
+  (tab-bar-select-tab-modifiers '(meta))  ; M-1 .. M-5 jump by position
+  (tab-bar-tab-hints nil)                 ; Hide numeric prefixes
+  (tab-bar-separator "  ")
+  (tab-bar-tab-name-function #'my/tab-dynamic-name)
+  (tab-bar-tab-name-format-function #'my/tab-bar-tab-name-format)
   (tab-bar-format '(tab-bar-format-tabs
                     tab-bar-format-align-right
                     tab-bar-format-global)))
 
-;; 2. Configure project.el commands before tabspaces aliases them
+;; 2. Configure project.el nested root markers
 (use-package project
   :ensure nil
   :custom
+  (project-vc-extra-root-markers '(".project" "pyproject.toml" "Snakefile" "pixi.toml" "_setup.org"))
   (project-switch-commands '((project-find-file "Find file")
                              (project-dired "Dired")
                              (project-vc-dir "VC-Dir")
                              (project-eshell "Eshell"))))
 
-;; 3. Tabspaces: Isolate buffers per tab (The "Workspace" magic)
+;; 3. Tabspaces: Isolate buffers per tab + smart kill/clone helpers
+(defun my/buffer-in-other-tabspace-p (buf)
+  "Return non-nil if BUF is tracked in any tabspace other than the current one."
+  (let ((current-tab (tabspaces--current-tab-name))
+        (found nil))
+    (dolist (tab (tab-bar-tabs) found)
+      (let ((name (alist-get 'name tab)))
+        (unless (string= name current-tab)
+          (when (memq buf (tabspaces--buffer-list nil (tab-bar--tab-index tab)))
+            (setq found t)))))))
+
+(defun my/tabspace-kill-or-detach-buffer ()
+  "Detach current buffer if open in another tabspace; otherwise kill it."
+  (interactive)
+  (let ((buf (current-buffer)))
+    (if (and (bound-and-true-p tabspaces-mode)
+             (my/buffer-in-other-tabspace-p buf))
+        (progn
+          (tabspaces-remove-current-buffer)
+          (previous-buffer)
+          (message "Detached %s from current tab (still open elsewhere)" (buffer-name buf)))
+      (kill-current-buffer))))
+
+(defun my/tabspace-clone-buffer ()
+  "Clone current buffer as an independent indirect buffer in this tabspace."
+  (interactive)
+  (let ((clone (clone-indirect-buffer nil t)))
+    (when (bound-and-true-p tabspaces-mode)
+      (tabspaces--add-to-default-buffers clone))))
+
 (use-package tabspaces
   :ensure t
   :after (tab-bar project)
   :hook (after-init . tabspaces-mode)
   :custom
-  (tabspaces-session t)                   ; Save sessions automatically
-  (tabspaces-session-auto-save-delay 300) ; Save after 5 idle minutes
+  (tabspaces-session t)
+  (tabspaces-session-auto-save-delay 300)
   (tabspaces-session-auto-restore nil)
   (tabspaces-use-filtered-buffers-as-default t)
   (tabspaces-default-tab "Default")
   (tabspaces-remove-to-default t)
   (tabspaces-include-buffers '("*scratch*"))
   :config
-  (tab-bar-mode 1)
-  (defalias 'project-other-tab-command #'tabspaces-open-or-create-project-and-workspace))
+  (defun my/tabspaces-register-babel-session ()
+    "Register the current Org-babel :session buffer into the active tabspace."
+    (when (and (bound-and-true-p tabspaces-mode)
+               (derived-mode-p 'org-mode))
+      (let* ((info (org-babel-get-src-block-info 'no-eval))
+             (session (cdr (assq :session (nth 2 info)))))
+        (when (and session (not (string= session "none")))
+          (when-let ((buf (get-buffer session)))
+            (tabspaces--add-to-default-buffers buf)
+            ;; Fallback for newer tabspaces versions where internal helper name differs:
+            (let* ((tab-idx (1+ (tab-bar--current-tab-index)))
+                   (tab-bufs (alist-get tab-idx (frame-parameter nil 'tabspaces-tab-buffers))))
+              (unless (memq buf tab-bufs)
+                (set-frame-parameter
+                 nil 'tabspaces-tab-buffers
+                 (cons (cons tab-idx (cons buf tab-bufs))
+                       (assq-delete-all tab-idx (frame-parameter nil 'tabspaces-tab-buffers)))))))))))
+
+  (add-hook 'org-babel-after-execute-hook #'my/tabspaces-register-babel-session)
+  (tab-bar-mode 1))
+
+(defun my/tabspaces-ibuffer-group ()
+  "Group ibuffer entries by tabspace."
+  (when (bound-and-true-p tabspaces-mode)
+    (setq ibuffer-filter-groups
+          (mapcar (lambda (tab)
+                    (let ((tab-index (tab-bar--tab-index-by-name tab)))
+                      (cons tab
+                            `((predicate . (member (buffer-name)
+                                                   (mapcar #'buffer-name
+                                                           (tabspaces--buffer-list nil ,tab-index))))))))
+                  (tabspaces--list-tabspaces)))))
+
+(use-package ibuffer
+  :ensure nil
+  :hook (ibuffer . my/tabspaces-ibuffer-group)
+  :bind (:map ibuffer-mode-map
+              ("o" . tabspaces-ibuffer-switch-buffer-and-tab)))
 #+end_src
