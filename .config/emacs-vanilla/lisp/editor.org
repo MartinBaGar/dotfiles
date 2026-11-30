@@ -124,14 +124,8 @@
 * Windows (built-in support)
 #+begin_src emacs-lisp
 (use-package windmove
-  :ensure nil) ; built-in; commands are bound above, no default-keybindings
-
-(use-package winner
-  :ensure nil
-  :config
-  (winner-mode 1))
+  :ensure nil)
 #+end_src
-
 * Which-key labels
 #+begin_src emacs-lisp
 (with-eval-after-load 'which-key
@@ -687,103 +681,115 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 
   ;; Window management submap -- SPC w ...
   (setq my/window-map
-	(define-keymap
-	  :name "Windows"
-	  "w" #'other-window
-	  "v" #'split-window-right
-	  "s" #'split-window-below
-	  "c" #'delete-window
-	  "o" #'delete-other-windows
-	  "=" #'balance-windows
-	  "h" #'windmove-left
-	  "j" #'windmove-down
-	  "k" #'windmove-up
-	  "l" #'windmove-right
-	  "H" #'windmove-swap-states-left
-	  "J" #'windmove-swap-states-down
-	  "K" #'windmove-swap-states-up
-	  "L" #'windmove-swap-states-right
-	  "u" #'winner-undo
-	  "U" #'winner-redo))
+	      (define-keymap
+	        :name "Windows"
+	        "w" #'other-window
+	        "v" #'split-window-right
+	        "s" #'split-window-below
+	        "c" #'delete-window
+	        "o" #'delete-other-windows
+	        "=" #'balance-windows
+	        "h" #'windmove-left
+	        "j" #'windmove-down
+	        "k" #'windmove-up
+	        "l" #'windmove-right
+	        "H" #'windmove-swap-states-left
+	        "J" #'windmove-swap-states-down
+	        "K" #'windmove-swap-states-up
+	        "L" #'windmove-swap-states-right
+          "b"   #'tab-bar-history-back
+          "f"   #'tab-bar-history-forward
+	        "u" #'winner-undo
+	        "U" #'winner-redo))
   
   (setq my/tabs-map
-	(define-keymap
-	  :name "Workspaces/Tabs"
-	  "." #'tab-bar-switch-to-tab
-	  "n" #'tab-new
-	  "c" #'tab-close
-	  "R" #'tab-rename
-	  "h" #'tab-previous
-	  "l" #'tab-next))
+        (define-keymap
+          :name "Tabs"
+          "TAB" #'tab-recent
+          "n"   #'tab-new
+          "N"   #'my/tab-new-rightmost
+          "r"   #'tab-rename
+          "u"   (lambda () (interactive) (tab-rename ""))
+          "x"   #'tabspaces-close-workspace
+          "d"   #'tab-close
+          "z"   #'tab-undo
+          "h"   #'tab-previous
+          "l"   #'tab-next
+          "H"   (lambda () (interactive) (tab-move -1))
+          "L"   (lambda () (interactive) (tab-move 1))))
   
   ;; Buffer management submap -- SPC b ...
   (setq my/buffer-map
-	(define-keymap
-	  :name "Buffers"
-	  "b" #'switch-to-buffer          ; Switch to another buffer
-	  "k" #'kill-current-buffer       ; Kill current buffer
-	  "d" #'kill-current-buffer       ; Alias for kill (Doom uses both k and d)
-	  "n" #'next-buffer               ; Cycle to next buffer
-	  "p" #'previous-buffer           ; Cycle to previous buffer
-	  "s" #'scratch-buffer            ; Instantly jump to the *scratch* buffer
-	  "r" #'revert-buffer             ; Reload the current buffer from disk
-	  "S" #'save-some-buffers))        ; Save all modified buffers
+        (define-keymap
+          :name "Buffers"
+          "b" #'consult-buffer
+          "B" #'tabspaces-switch-buffer-and-tab
+          "i" #'ibuffer
+          "c" #'clone-indirect-buffer
+          "k" #'my/kill-or-detach-buffer
+          "d" #'my/kill-or-detach-buffer
+          "x" #'tabspaces-remove-current-buffer
+          "n" #'next-buffer
+          "p" #'previous-buffer
+          "s" #'scratch-buffer
+          "r" #'revert-buffer
+          "S" #'save-some-buffers))
 
   ;; Text management -- SPC t ...
   (setq my/text-map
-	(define-keymap
-	  :name "Text"
-	  "t" #'gt-translate         
-	  "s" #'gt-switch-translator
-	  "d" #'gt-delete-render-overlays))
+	      (define-keymap
+	        :name "Text"
+	        "t" #'gt-translate         
+	        "s" #'gt-switch-translator
+	        "d" #'gt-delete-render-overlays))
 
   (setq my/fold-map
-	(define-keymap
-	  :name "Folding"
-	  "a" #'kirigami-toggle-fold
-	  "c" #'kirigami-close-fold
-	  "o" #'kirigami-open-fold
-	  "O" #'kirigami-open-fold-rec
-	  "m" #'kirigami-close-folds
-	  "r" #'kirigami-open-folds
-	  "e" #'kirigami-close-folds-except-current))
+	      (define-keymap
+	        :name "Folding"
+	        "a" #'kirigami-toggle-fold
+	        "c" #'kirigami-close-fold
+	        "o" #'kirigami-open-fold
+	        "O" #'kirigami-open-fold-rec
+	        "m" #'kirigami-close-folds
+	        "r" #'kirigami-open-folds
+	        "e" #'kirigami-close-folds-except-current))
 
   (setq my/file-map
-	(define-keymap
-	  :name "Files"
-	  "f" #'find-file
-	  "p" #'find-file-at-point
-	  "r" #'consult-recent-file
-	  "d" #'consult-dir
-	  "m" #'consult-bookmark
-	  "b" #'consult-buffer
-	  "y" #'my/copy-file-path))
+	      (define-keymap
+	        :name "Files"
+	        "f" #'find-file
+	        "p" #'find-file-at-point
+	        "r" #'consult-recent-file
+	        "d" #'consult-dir
+	        "m" #'consult-bookmark
+	        "b" #'consult-buffer
+	        "y" #'my/copy-file-path))
 
   (setq my/ui-map
-	(define-keymap
-	  :name "UI / Global Zoom"
-	  "b" #'text-scale-adjust
-	  "t" #'consult-theme
-	  "l" #'display-line-numbers-mode
-	  "g" #'global-text-scale-adjust))
+	      (define-keymap
+	        :name "UI / Global Zoom"
+	        "b" #'text-scale-adjust
+	        "t" #'consult-theme
+	        "l" #'display-line-numbers-mode
+	        "g" #'global-text-scale-adjust))
 
   (setq my/lookup-map
-	(define-keymap 
-	  :name "Lookup / Search"
-	  "w" #'my/search-web-smart
-	  "d" #'consult-dash
-	  "D" #'dictionary-lookup-definition))
-  
+	      (define-keymap 
+	        :name "Lookup / Search"
+	        "w" #'my/search-web-smart
+	        "d" #'consult-dash
+	        "D" #'dictionary-lookup-definition))
+
   ;; `cons' (not a quoted list) so Meow evaluates the variable into the
   ;; actual keymap object rather than binding the bare symbol.
   (meow-leader-define-key (cons "w" my/window-map)
-			  (cons "TAB" my/tabs-map)
-			  (cons "t" my/text-map)
-			  (cons "z" my/fold-map)
-			  (cons "f" my/file-map)
-			  (cons "u" my/ui-map)
-			  (cons "l" my/lookup-map)
-			  (cons "b" my/buffer-map))
+			                    (cons "TAB" my/tabs-map)
+			                    (cons "t" my/text-map)
+			                    (cons "z" my/fold-map)
+			                    (cons "f" my/file-map)
+			                    (cons "u" my/ui-map)
+			                    (cons "l" my/lookup-map)
+			                    (cons "b" my/buffer-map))
 
   (meow-global-mode 1))
 #+end_src

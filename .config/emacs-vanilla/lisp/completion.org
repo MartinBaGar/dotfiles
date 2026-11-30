@@ -150,9 +150,24 @@ act on a completion candidate without visiting it first.
    consult-source-recent-file consult-source-project-recent-file
    :preview-key '(:debounce 0.4 any))
   (setq consult-buffer-list-function #'tabspaces-local-buffer-list)
+  
+  (if (boundp 'consult-buffer-list-function)
+      ;; Newer consult: one variable does it.
+      (setq consult-buffer-list-function #'tabspaces-local-buffer-list)
+    ;; Otherwise: hide the global buffer source, add a tab-local one.
+    (consult-customize consult--source-buffer :hidden t :default nil)
+    (defvar my/consult-source-tab-buffer
+      `(:name "Tab Buffers"
+              :narrow ?b
+              :category buffer
+              :face consult-buffer
+              :history buffer-name-history
+              :state ,#'consult--buffer-state
+              :default t
+              :items ,(lambda ()
+                        (mapcar #'buffer-name (tabspaces-local-buffer-list)))))
+    (add-to-list 'consult-buffer-sources 'my/consult-source-tab-buffer)))
 
-
-  (setq consult-narrow-key "<"))
 
 (use-package consult-dir
   :ensure t
@@ -234,13 +249,13 @@ act on a completion candidate without visiting it first.
 * Corfu / Cape
 Completion-at-point UI.
 #+begin_src emacs-lisp
-  (use-package corfu
-    :custom
-    (corfu-auto t)
-    (corfu-auto-delay 0.2)
-    (corfu-auto-prefix 2)
-    (corfu-quit-at-boundary t)
-    (corfu-quit-no-match t)
+(use-package corfu
+  :custom
+  (corfu-auto t)
+  (corfu-auto-delay 0.2)
+  (corfu-auto-prefix 2)
+  (corfu-quit-at-boundary t)
+  (corfu-quit-no-match t)
   (corfu-resize-frame t)
   (corfu-max-width 140)
   (corfu-left-margin-width 0.8)
@@ -253,7 +268,7 @@ Completion-at-point UI.
 (use-package cape
   :bind (("C-c p" . cape-prefix-map)
          ("C-c p e" . my/cape-elisp-everywhere))
-    :init
+  :init
   (setq text-mode-ispell-word-completion nil)
   
   (defalias 'my/cape-dabbrev-prose
@@ -290,8 +305,8 @@ Completion-at-point UI.
       (funcall (cape-capf-sort
                 (cape-capf-super #'my/cape-dabbrev-prose #'my/cape-dict-prose)))))
 
-    (add-hook 'text-mode-hook
-  	    (lambda ()
+  (add-hook 'text-mode-hook
+  	        (lambda ()
               (add-hook 'completion-at-point-functions #'cape-file 30 t)
               (add-hook 'completion-at-point-functions #'my/org-or-text-prose-capf 90 t))))
 #+end_src
