@@ -8,30 +8,62 @@
 * Dirvish
 #+begin_src emacs-lisp
 (recentf-mode)
-(use-package dirvish
-  :init
-  ;; Let Dirvish take over Dired globally
-  (dirvish-override-dired-mode)
-  
+(use-package dired
+  :ensure nil
   :custom
-  ;; Subtree visual indicators: 'subtree-state' is required to show
-  ;; the [+]/[-] icons, alongside a few other useful attributes.
-  (dirvish-attributes '(vc-state subtree-state nerd-icons collapse git-msg))
+  (dired-listing-switches "-alh --group-directories-first")
+  (dired-dwim-target t)
+  (dired-recursive-copies 'always)
+  (dired-recursive-deletes 'top))
+
+(use-package dirvish
+  :ensure t
+  :init
+  (dirvish-override-dired-mode)
+  :custom
+  (dirvish-attributes '(vc-state subtree-state nerd-icons collapse git-msg file-size))
   (dirvish-side-width 35)
   (dirvish-header-line-format '(:left (path) :right (yank free-space)))
-  
+  (dirvish-mode-line-format '(:left (sort omit symlink) :right (vc-info index)))
+  (dirvish-reuse-session t)
+  (dirvish-subtree-always-show-state t)
+  (dirvish-quick-access-entries
+   '(("h" "~/"                       "Home")
+     ("o" "~/org/"                   "Org")
+     ("c" "~/.config/emacs-vanilla/" "Emacs Config")))
   :config
-  ;; Persistent sidebar & follow mode: highlights the current buffer's
-  ;; file and jumps to project roots when you switch projects.
   (dirvish-side-follow-mode 1)
-  (setq dirvish-subtree-always-show-state t)
-  
-    :bind
-    (("C-c d" . dirvish-side)
-     :map dirvish-mode-map
-     ("TAB" . dirvish-subtree-toggle)))
-#+end_src
 
-# Note: the Dired/Dirvish Meow keybindings we discussed earlier
-# (h/l navigation, motion-state j/k) aren't in here yet -- add them
-# under a new heading in this file whenever you're ready to wire them in.
+  ;; Keep Dired buffers alive in background tabs when switching tabs under `tabspaces-mode'
+  (define-advice dirvish-winbuf-change-h (:around (orig-fn window) my/keep-tab-dired)
+    (let* ((old-tab (with-selected-window window (dirvish-prop :tab)))
+           (cur-tab (tab-bar--current-tab-index)))
+      (if (and (bound-and-true-p tabspaces-mode)
+               old-tab
+               (not (equal old-tab cur-tab)))
+          nil
+        (funcall orig-fn window))))
+
+  :bind
+  (("C-c d" . dirvish-side)
+   :map dirvish-mode-map
+   ("TAB" . dirvish-subtree-toggle)
+   ("a"   . dirvish-quick-access)
+   ("f"   . dirvish-file-info-menu)
+   ("y"   . dirvish-yank-menu)
+   ("s"   . dirvish-quicksort)
+   ("v"   . dirvish-vc-menu)
+   ("l"   . dirvish-ls-switches-menu)
+   ("N"   . dirvish-narrow)
+   ("M-f" . dirvish-history-go-forward)
+   ("M-b" . dirvish-history-go-backward)
+   ("M-l" . dirvish-layout-toggle)
+   ("M-m" . dirvish-mark-menu)
+   ("M-e" . dirvish-emerge-menu)))
+
+(use-package dirvish-rsync
+  :ensure nil
+  :after dirvish
+  :bind (:map dirvish-mode-map
+              ("R" . dirvish-rsync)))
+#+end_src

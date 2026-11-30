@@ -121,6 +121,30 @@
 (use-package tempel-collection)
 #+end_src
 
+* Auto-Revert
+#+begin_src emacs-lisp
+(use-package autorevert
+  :ensure nil
+  :custom
+  (global-auto-revert-non-file-buffers t)
+  (auto-revert-remote-files nil)
+  (auto-revert-verbose nil)
+  (auto-revert-check-vc-info nil) ; don't spawn git processes on every revert
+  :config
+  (defun my/auto-revert-visible-buffers (&rest _)
+    (dolist (win (window-list))
+      (let ((buf (window-buffer win)))
+        (with-current-buffer buf
+          (when (and (not (file-remote-p default-directory))
+                     (not (buffer-modified-p))
+                     (or (buffer-file-name)
+                         (derived-mode-p 'dired-mode)))
+            (auto-revert-handler))))))
+
+  (add-hook 'window-buffer-change-functions #'my/auto-revert-visible-buffers)
+  (add-function :after after-focus-change-function #'my/auto-revert-visible-buffers))
+#+end_src
+
 * Windows (built-in support)
 #+begin_src emacs-lisp
 (use-package windmove
@@ -662,6 +686,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
      '("r" . meow-replace)
      '("R" . meow-swap-grab)
      '("s" . meow-kill)
+     '("S" . my/meow-surround)
      '("t" . meow-till)
      '("u" . meow-undo)
      '("U" . meow-undo-in-selection)
