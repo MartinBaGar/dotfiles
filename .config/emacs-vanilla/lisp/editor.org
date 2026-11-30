@@ -699,8 +699,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 	        "L" #'windmove-swap-states-right
           "b"   #'tab-bar-history-back
           "f"   #'tab-bar-history-forward
-	        "u" #'winner-undo
-	        "U" #'winner-redo))
+          ))
   
   (setq my/tabs-map
         (define-keymap
