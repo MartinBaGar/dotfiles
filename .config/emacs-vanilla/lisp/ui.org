@@ -165,11 +165,11 @@ Pure: never calls `tab-bar-tabs-function' (that recurses)."
 (defgroup my/tab nil "Tab bar look." :group 'tab-bar)
 
 ;;;; Knobs
-(defcustom my/tab-padding-left 1
+(defcustom my/tab-padding-left 2
   "Spaces before the tab content (floats allowed)."
   :type 'number)
 
-(defcustom my/tab-padding-right 6
+(defcustom my/tab-padding-right 2
   "Spaces after the tab content (floats allowed)."
   :type 'number)
 
@@ -197,12 +197,44 @@ nil: foreground of `tab-bar-tab'; a colour string; or a face whose
 nil disables the indicator."
   :type '(choice (const nil) string))
 
-(defcustom my/tab-dirty-gap 2.0
-  "Gap between the label and the unsaved indicator, in character widths."
+(defcustom my/tab-dirty-edge 1.0
+  "Space after the unsaved-indicator slot, at the tab's right edge."
   :type 'number)
+
+(defun my/tab--dirty-buffers (tab i)
+  "Live file buffers with unsaved changes in TAB (1-based index I)."
+  (seq-filter (lambda (b)
+                (and (buffer-live-p b) (buffer-file-name b) (buffer-modified-p b)))
+              (my/tab--buffers tab i)))
+
+(defun my/tab--dirty-slot (on tab)
+  "The indicator when ON, else spaces of the same pixel width, so tabs never resize."
+  (let ((dot (propertize my/tab-dirty-string
+                         'face (list 'my/tab-dirty (my/tab-face tab)))))
+    (if on
+        dot
+      (let ((w (string-pixel-width dot))
+            (s (string-pixel-width (propertize " " 'face (my/tab-face tab)))))
+        (my/tab--space (/ (float w) (max s 1)))))))
 
 (defface my/tab-dirty '((t :inherit warning :weight normal :height 0.8))
   "Unsaved-changes indicator.")
+
+(defface my/tab-dirty-label
+  '((t :inherit warning :weight normal :slant italic))
+  "Label of a tab whose modified buffers are all hidden. Also sets the indicator colour.")
+
+(defface my/tab-dirty
+  '((t :inherit my/tab-dirty-label :slant normal :height 0.8))
+  "Unsaved-changes indicator.")
+
+(defun my/tab--shown-p (buf tab)
+  "Non-nil if BUF is displayed in one of TAB's windows."
+  (if (eq (car tab) 'current-tab)
+      (get-buffer-window buf)
+    (let ((shown (when-let* ((ws (alist-get 'ws tab)))
+                   (window-state-buffers ws))))
+      (or (memq buf shown) (member (buffer-name buf) shown)))))
 
 (defun my/tab--buffers (tab i)
   "Buffers of TAB (1-based index I)."
@@ -211,16 +243,16 @@ nil disables the indicator."
     (and (eq (car tab) 'current-tab)
          (mapcar #'window-buffer (window-list)))))
 
-(defun my/tab--dirty-p (tab i)
-  "Non-nil if a file-visiting buffer of TAB has unsaved changes."
-  (seq-some (lambda (b)
-              (and (buffer-live-p b) (buffer-file-name b) (buffer-modified-p b)))
-            (my/tab--buffers tab i)))
-
 (defun my/tab-icon-default (_tab remote)
   (cond (remote (nerd-icons-codicon "nf-cod-remote"))
         ((fboundp 'nerd-icons-mdicon) (nerd-icons-mdicon "nf-md-home"))
         (t "⌂")))
+
+(defun my/tab-help (tab i)
+  (let ((names (mapcar #'buffer-name (my/tab--dirty-buffers tab i))))
+    (concat (alist-get 'name tab)
+            (when names (concat "\nModified: " (string-join names ", "))))))
+(setq tab-bar-format-tab-help-text-function #'my/tab-help)
 
 ;;;; Default look of the stock faces (themes and Customize still override)
 (defun my/tab--default-spec (face spec)
@@ -291,11 +323,14 @@ active tab's underline stays continuous."
     icon))
 
 (defun my/tab-format (name tab i)
-  "Build pad, icon, gap, badge, label, dirty dot, pad from NAME."
+  "Build pad, icon, badge, label, padding, dirty slot, edge from NAME."
   (let* ((remote (string-match "\\`remote:\\([^:]*\\):\\(.*\\)\\'" name))
          (host (and remote (match-string 1 name)))
          (label (if remote (match-string 2 name) name))
-         (icon (funcall my/tab-icon-function tab (and remote t))))
+         (icon (funcall my/tab-icon-function tab (and remote t)))
+         (dirty (my/tab--dirty-buffers tab i))
+         (hidden (and dirty
+                      (not (seq-some (lambda (b) (my/tab--shown-p b tab)) dirty)))))
     (propertize
      (concat (my/tab--space my/tab-padding-left)
              (when (and icon (not (string-empty-p icon)))
@@ -303,11 +338,11 @@ active tab's underline stays continuous."
              (when host
                (concat (propertize host 'face 'my/tab-badge)
                        (my/tab--space my/tab-badge-gap)))
-             label
-             (when (and my/tab-dirty-string (my/tab--dirty-p tab i))
-               (concat (my/tab--space my/tab-dirty-gap)
-                       (propertize my/tab-dirty-string 'face 'my/tab-dirty)))
-             (my/tab--space my/tab-padding-right))
+             (if hidden (propertize label 'face 'my/tab-dirty-label) label)
+             (my/tab--space my/tab-padding-right)
+             (when my/tab-dirty-string
+               (concat (my/tab--dirty-slot (and dirty t) tab)
+                       (my/tab--space my/tab-dirty-edge))))
      'mouse-face 'my/tab-hover)))
 
 (add-hook 'first-change-hook (lambda () (force-mode-line-update t)))
