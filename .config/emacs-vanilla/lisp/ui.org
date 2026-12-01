@@ -165,7 +165,7 @@ Pure: never calls `tab-bar-tabs-function' (that recurses)."
 (defgroup my/tab nil "Tab bar look." :group 'tab-bar)
 
 ;;;; Knobs
-(defcustom my/tab-padding-left 2
+(defcustom my/tab-padding-left 0
   "Spaces before the tab content (floats allowed)."
   :type 'number)
 
@@ -186,7 +186,7 @@ Pure: never calls `tab-bar-tabs-function' (that recurses)."
 Any string works: text, emoji, `nerd-icons' output..."
   :type 'function)
 
-(defcustom my/tab-underline-color nil
+(defcustom my/tab-underline-color "#D333AD"
   "Active-tab underline colour.
 nil: foreground of `tab-bar-tab'; a colour string; or a face whose
 :foreground is used (e.g. `link', `font-lock-keyword-face')."
@@ -274,7 +274,7 @@ nil disables the indicator."
 ;;;; My faces: everything inherits, so theme reloads need no hook
 ;; (`defface' never redefines an existing face: C-M-x it, or restart.)
 (defface my/tab-active
-  '((t :inherit tab-bar-tab :box nil :overline nil :underline (:position t) :foreground "#FFFFFF"))
+  '((t :inherit tab-bar-tab :box nil :overline nil :underline (:position t) :foreground "#D333AD"))
   "Active tab: the theme's look, minus box, plus continuous underline.")
 
 (defface my/tab-inactive
