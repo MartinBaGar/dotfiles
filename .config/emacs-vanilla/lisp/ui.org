@@ -173,7 +173,7 @@ Pure: never calls `tab-bar-tabs-function' (that recurses)."
   "Spaces after the tab content (floats allowed)."
   :type 'number)
 
-(defcustom my/tab-icon-gap 2.0
+(defcustom my/tab-icon-gap 2.25
   "Gap between icon and the next segment, in character widths (floats allowed)."
   :type 'number)
 
@@ -192,10 +192,15 @@ nil: foreground of `tab-bar-tab'; a colour string; or a face whose
 :foreground is used (e.g. `link', `font-lock-keyword-face')."
   :type '(choice (const nil) string face))
 
+(defun my/tab--underline-face (tab)
+  "Anonymous face forcing the active tab's underline colour; nil on inactive tabs."
+  (when (eq (car tab) 'current-tab)
+    (let ((ul (face-attribute 'my/tab-active :underline nil t)))
+      (and ul (not (eq ul 'unspecified)) (list :underline ul)))))
+
 (defcustom my/tab-dirty-string "●"
   "Shown after the label when a file buffer in the tab has unsaved changes.
-nil disables the indicator."
-  :type '(choice (const nil) string))
+nil disables the indicator."  :type '(choice (const nil) string))
 
 (defcustom my/tab-dirty-edge 1.0
   "Space after the unsaved-indicator slot, at the tab's right edge."
@@ -210,15 +215,14 @@ nil disables the indicator."
 (defun my/tab--dirty-slot (on tab)
   "The indicator when ON, else spaces of the same pixel width, so tabs never resize."
   (let ((dot (propertize my/tab-dirty-string
-                         'face (list 'my/tab-dirty (my/tab-face tab)))))
+                         'face (delq nil (list (my/tab--underline-face tab)
+                                               'my/tab-dirty
+                                               (my/tab-face tab))))))
     (if on
         dot
       (let ((w (string-pixel-width dot))
             (s (string-pixel-width (propertize " " 'face (my/tab-face tab)))))
         (my/tab--space (/ (float w) (max s 1)))))))
-
-(defface my/tab-dirty '((t :inherit warning :weight normal :height 0.8))
-  "Unsaved-changes indicator.")
 
 (defface my/tab-dirty-label
   '((t :inherit warning :weight normal :slant italic))
@@ -262,46 +266,73 @@ nil disables the indicator."
 
 ;; Derived only from faces every theme defines.
 (my/tab--default-spec 'tab-bar
-  '((t :inherit (variable-pitch mode-line-inactive)
-       :box nil :overline nil :underline nil)))
+                      '((t :inherit (variable-pitch mode-line-inactive)
+                           :box nil :overline nil :underline nil)))
 (my/tab--default-spec 'tab-bar-tab
-  '((t :inherit (variable-pitch default) :box nil :overline nil)))
+                      '((t :inherit (variable-pitch default) :box nil :overline nil)))
 (my/tab--default-spec 'tab-bar-tab-inactive
-  '((t :inherit (shadow tab-bar) :box nil :overline nil :underline nil)))
+                      '((t :inherit (shadow tab-bar) :box nil :overline nil :underline nil)))
 (my/tab--default-spec 'tab-bar-tab-highlight
-  '((t :inherit highlight :box nil :overline nil)))
+                      '((t :inherit highlight :box nil :overline nil)))
 
 ;;;; My faces: everything inherits, so theme reloads need no hook
 ;; (`defface' never redefines an existing face: C-M-x it, or restart.)
 (defface my/tab-active
-  '((t :inherit tab-bar-tab :box nil :overline nil :underline (:position t) :foreground "#D333AD"))
+  '((t :inherit tab-bar-tab :box nil :overline nil :underline (:position t) :foreground "#D333AD" :weight semi-bold))
   "Active tab: the theme's look, minus box, plus continuous underline.")
 
 (defface my/tab-inactive
-  '((t :inherit tab-bar-tab-inactive :box nil :overline nil :underline nil))
+  '((t :inherit tab-bar-tab-inactive :box nil :overline nil :underline nil :weight semi-bold))
   "Inactive tab: the theme's look, minus box, overline and underline.")
 
 (defface my/tab-hover
   '((t :inherit highlight :box nil :overline nil))
   "Mouse-over.")
 
-(defface my/tab-icon '((t :height 1.0))
-  "Icon segment: set :family, :height, :foreground here.
-A fixed :foreground applies to active and inactive tabs alike.")
+(defface my/tab-icon '((t :height 1.0 :foreground "#ff0000"))
+  "Icon on the active tab: set :family, :height, :foreground here.")
+
+(defface my/tab-icon-inactive '((t :inherit my/tab-icon))
+  "Icon on inactive tabs. Inherits `my/tab-icon'; its :foreground is computed
+by `my/tab-refresh-faces' when `my/tab-icon-dim' is non-nil.")
+
+(defcustom my/tab-icon-dim 0.5
+  "How far the icon colour fades toward the tab background on inactive tabs.
+0 = no fade, 1 = invisible, nil = no automatic colour: set
+`my/tab-icon-inactive' yourself."
+  :type '(choice (const nil) number))
 
 (defface my/tab-badge '((t :height 0.6))
   "Remote host tag.")
 
 ;;;; Underline colour: one explicit colour for every segment
-(defun my/tab-refresh-underline (&rest _)
-  (let* ((src (or my/tab-underline-color 'tab-bar-tab))
-         (c (if (stringp src) src (face-attribute src :foreground nil t))))
-    (when (stringp c)
-      (set-face-attribute 'my/tab-active nil
-                          :underline `(:color ,c :position t)))))
+(defun my/tab--face-color (face attr)
+  (let ((c (face-attribute face attr nil t))) (and (stringp c) c)))
 
-(add-hook 'enable-theme-functions #'my/tab-refresh-underline)
-(my/tab-refresh-underline)
+(defun my/tab--rgb (c)
+  (when-let* ((v (or (color-values-from-color-spec c) (color-values c))))
+    (mapcar (lambda (x) (/ x 65535.0)) v)))
+
+(defun my/tab--blend (fg bg k)
+  "Hex colour K of the way from FG to BG."
+  (when-let* ((a (my/tab--rgb fg)) (b (my/tab--rgb bg)))
+    (apply #'color-rgb-to-hex
+           (append (cl-mapcar (lambda (x y) (+ (* x (- 1 k)) (* y k))) a b) '(2)))))
+
+(defun my/tab-refresh-faces (&rest _)
+  "Recompute theme-derived colours: active underline and dimmed inactive icon."
+  (let* ((src (or my/tab-underline-color 'my/tab-active))
+         (c (if (stringp src) src (my/tab--face-color src :foreground))))
+    (when c
+      (set-face-attribute 'my/tab-active nil :underline `(:color ,c :position t))))
+  (when my/tab-icon-dim
+    (let* ((fg (my/tab--face-color 'my/tab-icon :foreground))
+           (bg (my/tab--face-color 'my/tab-inactive :background))
+           (dim (and fg bg (my/tab--blend fg bg my/tab-icon-dim))))
+      (set-face-attribute 'my/tab-icon-inactive nil :foreground (or dim 'unspecified)))))
+
+(add-hook 'enable-theme-functions #'my/tab-refresh-faces)
+(my/tab-refresh-faces)
 
 ;;;; Tab string
 (defun my/tab-face (tab)
@@ -315,30 +346,36 @@ A fixed :foreground applies to active and inactive tabs alike.")
             (when (> frac 0.01)
               (propertize " " 'face `((:height ,frac)))))))
 
-(defun my/tab--icon (icon)
-  "Copy of ICON with `my/tab-icon' applied. Same baseline as the label, so the
-active tab's underline stays continuous."
-  (let ((icon (copy-sequence icon)))
-    (add-face-text-property 0 (length icon) 'my/tab-icon nil icon)
+(defun my/tab--icon (icon tab)
+  "Copy of ICON with the active/inactive icon face and the tab's underline."
+  (let ((icon (copy-sequence icon))
+        (ul (my/tab--underline-face tab)))
+    (add-face-text-property 0 (length icon)
+                            (if (eq (car tab) 'current-tab) 'my/tab-icon 'my/tab-icon-inactive)
+                            nil icon)
+    (when ul (add-face-text-property 0 (length icon) ul nil icon))
     icon))
 
 (defun my/tab-format (name tab i)
   "Build pad, icon, badge, label, padding, dirty slot, edge from NAME."
   (let* ((remote (string-match "\\`remote:\\([^:]*\\):\\(.*\\)\\'" name))
-         (host (and remote (match-string 1 name)))
-         (label (if remote (match-string 2 name) name))
-         (icon (funcall my/tab-icon-function tab (and remote t)))
-         (dirty (my/tab--dirty-buffers tab i))
+         (host   (and remote (match-string 1 name)))
+         (label  (if remote (match-string 2 name) name))
+         (icon   (funcall my/tab-icon-function tab (and remote t)))
+         (dirty  (my/tab--dirty-buffers tab i))
          (hidden (and dirty
                       (not (seq-some (lambda (b) (my/tab--shown-p b tab)) dirty)))))
     (propertize
      (concat (my/tab--space my/tab-padding-left)
              (when (and icon (not (string-empty-p icon)))
-               (concat (my/tab--icon icon) (my/tab--space my/tab-icon-gap)))
+               (concat (my/tab--icon icon tab) (my/tab--space my/tab-icon-gap)))
              (when host
                (concat (propertize host 'face 'my/tab-badge)
                        (my/tab--space my/tab-badge-gap)))
-             (if hidden (propertize label 'face 'my/tab-dirty-label) label)
+             (if hidden
+                 (propertize label 'face (delq nil (list (my/tab--underline-face tab)
+                                                         'my/tab-dirty-label)))
+               label)
              (my/tab--space my/tab-padding-right)
              (when my/tab-dirty-string
                (concat (my/tab--dirty-slot (and dirty t) tab)
