@@ -121,6 +121,30 @@
 (use-package tempel-collection)
 #+end_src
 
+* Auto-Revert
+#+begin_src emacs-lisp
+(use-package autorevert
+  :ensure nil
+  :custom
+  (global-auto-revert-non-file-buffers t)
+  (auto-revert-remote-files nil)
+  (auto-revert-verbose nil)
+  (auto-revert-check-vc-info nil) ; don't spawn git processes on every revert
+  :config
+  (defun my/auto-revert-visible-buffers (&rest _)
+    (dolist (win (window-list))
+      (let ((buf (window-buffer win)))
+        (with-current-buffer buf
+          (when (and (not (file-remote-p default-directory))
+                     (not (buffer-modified-p))
+                     (or (buffer-file-name)
+                         (derived-mode-p 'dired-mode)))
+            (auto-revert-handler))))))
+
+  (add-hook 'window-buffer-change-functions #'my/auto-revert-visible-buffers)
+  (add-function :after after-focus-change-function #'my/auto-revert-visible-buffers))
+#+end_src
+
 * Windows (built-in support)
 #+begin_src emacs-lisp
 (use-package windmove
@@ -629,6 +653,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
      '("r" . meow-replace)
      '("R" . meow-swap-grab)
      '("s" . meow-kill)
+     '("S" . my/meow-surround)
      '("t" . meow-till)
      '("u" . meow-undo)
      '("U" . meow-undo-in-selection)
@@ -666,40 +691,38 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 	        "L" #'windmove-swap-states-right
           "b"   #'tab-bar-history-back
           "f"   #'tab-bar-history-forward
-	        "u" #'winner-undo
-	        "U" #'winner-redo))
+          ))
   
   (setq my/tabs-map
         (define-keymap
           :name "Tabs"
-          "TAB" #'tab-recent                       ; Toggle between 2 active tabs
-          "n"   #'tab-new                          ; Built-in: new tab right next to current (same dir)
-          "N"   #'my/tab-new-rightmost             ; New tab at far right (C-u to set fixed name)
-          "r"   #'tab-rename                       ; Built-in: lock a fixed static name
-          "u"   #'my/tab-unlock-name               ; Return to dynamic context name
-          "x"   #'tabspaces-close-workspace        ; Close tab + clean up its buffers
-          "o"   #'my/tabspace-isolate-current-buffer
-          "d"   #'tab-close                        ; Built-in: close tab only (keep buffers)
-          "z"   #'tab-undo                         ; Built-in: reopen last closed tab
+          "TAB" #'tab-recent
+          "n"   #'tab-new
+          "N"   #'my/tab-new-rightmost
+          "r"   #'tab-rename
+          "u"   (lambda () (interactive) (tab-rename ""))
+          "x"   #'tabspaces-close-workspace
+          "d"   #'tab-close
+          "z"   #'tab-undo
           "h"   #'tab-previous
           "l"   #'tab-next
-          "H"   #'(lambda () (interactive) (tab-move -1))
-          "L"   #'(lambda () (interactive) (tab-move 1))))
+          "H"   (lambda () (interactive) (tab-move -1))
+          "L"   (lambda () (interactive) (tab-move 1))))
   
   ;; Buffer management submap -- SPC b ...
   (setq my/buffer-map
         (define-keymap
           :name "Buffers"
-          "b" #'consult-buffer                     ; Local tab buffers ('< o SPC' jumps across tabs)
-          "B" #'tabspaces-switch-buffer-and-tab    ; Direct jump to any buffer + its owning tab
-          "c" #'my/tabspace-clone-buffer           ; Independent copy (separate cursor/folds)
-          "k" #'my/tabspace-kill-or-detach-buffer   ; Smart kill (detaches if shared across tabs)
-          "d" #'my/tabspace-kill-or-detach-buffer
-          "x" #'tabspaces-remove-current-buffer    ; Explicitly detach from current tab
+          "b" #'consult-buffer
+          "B" #'tabspaces-switch-buffer-and-tab
+          "i" #'ibuffer
+          "c" #'clone-indirect-buffer
+          "k" #'my/kill-or-detach-buffer
+          "d" #'my/kill-or-detach-buffer
+          "x" #'tabspaces-remove-current-buffer
           "n" #'next-buffer
           "p" #'previous-buffer
           "s" #'scratch-buffer
-          "i" #'ibuffer
           "r" #'revert-buffer
           "S" #'save-some-buffers))
 

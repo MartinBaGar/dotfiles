@@ -139,8 +139,7 @@ Babel blocks work identically whether running locally or over SSH."
 
   (def-python-babel-preset! pyplot
 			    (:session  . "pyplot-session")
-			    (:results  . "output raw")
-			    (:epilogue . "print(f'[[file:{fname}]]')"))
+			    (:results  . "output raw"))
 
   (def-python-babel-preset! pyops
 			    (:session . "pyops-session")
