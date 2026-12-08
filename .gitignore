@@ -12,3 +12,4 @@
 !.config/emacs-vanilla/themes
 !.config/emacs-vanilla/lisp
 /.config/emacs-vanilla/lisp/*.el
+!.config/emacs-vanilla/templates
