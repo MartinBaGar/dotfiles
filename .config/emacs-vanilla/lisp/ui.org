@@ -38,6 +38,19 @@
   (olivetti-body-width 100))
 #+end_src
 
+* Popups
+#+begin_src emacs-lisp
+(use-package eldoc-box
+  :ensure t
+  :hook (eldoc-mode . eldoc-box-hover-at-point-mode)
+  :bind (:map prog-mode-map
+         ("C-c d" . eldoc-box-help-at-point))
+  :custom
+  (eldoc-box-only-multi-line t)
+  (eldoc-box-clear-with-C-g t)
+  (eldoc-box-hover-display-frame-above-point t))
+#+end_src
+
 * Fonts
 Default font via =default-frame-alist= so new GUI frames get the right
 geometry before mapping. Only fixed-pitch and variable-pitch are set here.
