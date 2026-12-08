@@ -313,6 +313,192 @@ no code fences.")
 and #+caption: (short, descriptive)."
              (if names (string-join names ", ") "none yet")))))
 #+end_src
+
+#+begin_src emacs-lisp
+(require 'gptel)
+(require 'thingatpt)
+
+(defvar my/gptel-quick-backend nil
+  "Optional dedicated backend for `my/gptel-quick'.")
+(defvar my/gptel-quick-model nil
+  "Optional dedicated model for `my/gptel-quick'.")
+(defvar my/gptel-quick-words 20
+  "Default target word count for `my/gptel-quick'.")
+
+(defvar my/popup--frame nil)
+(defvar my/popup--pos nil)
+(defvar my/popup--id 0)
+
+(defun my/popup-hide ()
+  "Hide the active child-frame popup."
+  (interactive)
+  (setq my/popup--pos nil)
+  (when (frame-live-p my/popup--frame)
+    (make-frame-invisible my/popup--frame)))
+
+(defun my/popup--coords (pos)
+  "Compute frame-relative (X . Y) pixel coordinates for POS."
+  (let* ((x-y (or (posn-x-y pos) '(0 . 0)))
+         (win (or (posn-window pos) (selected-window)))
+         (edges (window-inside-pixel-edges win)))
+    (cons (+ (car x-y) (car edges))
+          (+ (cdr x-y) (cadr edges) (default-line-height)))))
+
+(defun my/popup-show (text &optional pos keep-open)
+  "Show TEXT in a floating child frame at POS.
+When KEEP-OPEN is non-nil, reuse existing coordinates and only resize."
+  (unless keep-open
+    (my/popup-hide)
+    (setq my/popup--pos (my/popup--coords (or pos (posn-at-point)))))
+  (let ((buf (get-buffer-create " *my-popup*"))
+        (parent (selected-frame)))
+    (with-current-buffer buf
+      (erase-buffer)
+      (insert text)
+      (setq-local mode-line-format nil
+                  header-line-format nil
+                  cursor-type nil
+                  word-wrap t))
+    (unless (frame-live-p my/popup--frame)
+      (setq my/popup--frame
+            (make-frame
+             `((parent-frame . ,parent)
+               (minibuffer . nil)
+               (undecorated . t)
+               (no-accept-focus . t)
+               (no-focus-on-map . t)
+               (internal-border-width . 10)
+               (child-frame-border-width . 1)
+               (visibility . nil)))))
+    (set-face-background 'child-frame-border (face-foreground 'shadow nil t) my/popup--frame)
+    (set-frame-parameter my/popup--frame 'background-color
+                         (face-background 'tooltip nil t))
+    (set-window-buffer (frame-root-window my/popup--frame) buf)
+    (fit-frame-to-buffer my/popup--frame 22 2 76 12)
+    (let* ((fw (frame-pixel-width my/popup--frame))
+           (fh (frame-pixel-height my/popup--frame))
+           (pw (frame-pixel-width parent))
+           (ph (frame-pixel-height parent))
+           (orig-x (car my/popup--pos))
+           (orig-y (cdr my/popup--pos))
+           (x (max 0 (min orig-x (- pw fw 16))))
+           ;; Flip above the current line if popup would overflow bottom edge
+           (y (if (> (+ orig-y fh 16) ph)
+                  (max 0 (- orig-y fh (default-line-height) 8))
+                orig-y)))
+      (when (or (not keep-open)
+                (/= x (frame-parameter my/popup--frame 'left))
+                (/= y (frame-parameter my/popup--frame 'top)))
+        (set-frame-position my/popup--frame x y)))
+    (unless (frame-visible-p my/popup--frame)
+      (make-frame-visible my/popup--frame))))
+
+(defun my/gptel-quick--system-prompt (words custom-instruction)
+  "Build a concise mode-aware system prompt targeting WORDS."
+  (cond
+   (custom-instruction
+    (format "%s Return only the direct result without preamble or markdown fences."
+            custom-instruction))
+   ((derived-mode-p 'prog-mode)
+    (format "Explain what this code or symbol does, its role, and key behavior in %d words or fewer. Direct and technical; no markdown fences."
+            words))
+   (t
+    (format "Explain or summarize concisely in %d words or fewer for a technical reader. No filler."
+            words))))
+
+(defun my/gptel-quick--surrounding-context ()
+  "Return ~16 lines around point when no region is active."
+  (save-excursion
+    (let ((beg (progn (forward-line -8) (line-beginning-position)))
+          (end (progn (forward-line 16) (line-end-position))))
+      (buffer-substring-no-properties beg end))))
+
+(defun my/gptel-quick (&optional arg)
+  "Explain region, PDF selection, or symbol at point in a floating popup.
+With numeric prefix ARG, set target word count.
+With \\[universal-argument], prompt for a custom instruction."
+  (interactive "P")
+  (let* ((has-region (use-region-p))
+         (pdf-region (and (derived-mode-p 'pdf-view-mode)
+                          (fboundp 'pdf-view-active-region-p)
+                          (pdf-view-active-region-p)))
+         (bounds (cond
+                  (has-region (cons (region-beginning) (region-end)))
+                  ((not pdf-region) (bounds-of-thing-at-point 'symbol))))
+         (target (cond
+                  (has-region (buffer-substring-no-properties (car bounds) (cdr bounds)))
+                  (pdf-region (mapconcat #'identity (pdf-view-active-region-text) "\n\n"))
+                  (bounds (buffer-substring-no-properties (car bounds) (cdr bounds)))
+                  (t (read-string "Ask LLM: "))))
+         (instruction (when (equal arg '(4))
+                        (read-string "Instruction: ")))
+         (words (if (numberp arg) (* arg 10) my/gptel-quick-words))
+         (prompt (if (or has-region pdf-region (not bounds))
+                     target
+                   (format "Target: %s\n\nSurrounding context:\n%s"
+                           target (my/gptel-quick--surrounding-context))))
+         (pos (posn-at-point (if has-region (region-beginning) (point))))
+         (src-buf (current-buffer))
+         (marker-beg (when bounds (copy-marker (car bounds))))
+         (marker-end (when bounds (copy-marker (cdr bounds) t)))
+         (req-id (cl-incf my/popup--id))
+         (acc "")
+         (gptel-backend (or my/gptel-quick-backend gptel-backend))
+         (gptel-model (or my/gptel-quick-model gptel-model)))
+    (when (string-empty-p (string-trim target))
+      (user-error "Nothing to query"))
+    (my/popup-show "Thinking..." pos)
+    (letrec ((activate-map
+              (lambda ()
+                (let ((map (make-sparse-keymap))
+                      (copy-fn (lambda () (interactive)
+                                 (kill-new acc)
+                                 (message "Copied to kill-ring."))))
+                  (define-key map [remap keyboard-quit] #'my/popup-hide)
+                  (define-key map (kbd "q") #'my/popup-hide)
+                  (define-key map (kbd "y") copy-fn)
+                  (define-key map [remap kill-ring-save] copy-fn)
+                  (define-key map (kbd "+")
+                              (lambda () (interactive)
+                                (my/gptel-quick (* (/ words 10) 4))))
+                  (define-key map (kbd "M-RET")
+                              (lambda () (interactive)
+                                (my/popup-hide)
+                                (gptel (generate-new-buffer-name "*gptel-quick*") nil
+                                       (concat target "\n\n"
+                                               (propertize acc 'gptel 'response) "\n\n")
+                                       t)))
+                  (when (and marker-beg marker-end)
+                    (define-key map (kbd "r")
+                                (lambda () (interactive)
+                                  (my/popup-hide)
+                                  (when (buffer-live-p src-buf)
+                                    (with-current-buffer src-buf
+                                      (save-excursion
+                                        (delete-region marker-beg marker-end)
+                                        (goto-char marker-beg)
+                                        (insert acc)))))))
+                  (set-transient-map
+                   map
+                   (lambda () (eq this-command copy-fn))
+                   #'my/popup-hide)))))
+      (funcall activate-map)
+      (gptel-request prompt
+        :system (my/gptel-quick--system-prompt words instruction)
+        :stream t
+        :callback
+        (lambda (response info)
+          (when (and (= req-id my/popup--id)
+                     (frame-live-p my/popup--frame)
+                     (frame-visible-p my/popup--frame))
+            (cond
+             ((stringp response)
+              (setq acc (concat acc response))
+              (my/popup-show acc pos t))
+             ((eq response nil)
+              (my/popup-show
+               (format "%s\n[Error: %s]" acc (plist-get info :status)) pos t)))))))))
+#+end_src
 ** Minuet
 #+begin_src emacs-lisp
   (use-package minuet
