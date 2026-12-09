@@ -1,0 +1,11 @@
+org-mode
+
+(pviz "#+BEGIN_src pyviz" n
+      "import os" n
+      "import pymol" n
+      "from pymol import cmd" n
+      n
+      "pymol.finish_launching()" n
+      n
+      "import mbg_visuals.myviz as viz" n
+      "#+END_src" n q)

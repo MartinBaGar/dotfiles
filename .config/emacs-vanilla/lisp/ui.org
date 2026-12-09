@@ -8,7 +8,7 @@
 * General
 #+begin_src emacs-lisp
 (add-to-list 'custom-theme-load-path
-             (expand-file-name "themes" user-emacs-directory))
+      (expand-file-name "themes" user-emacs-directory))
 
 ;; Avoid global-visual-line-mode; it breaks column-aligned UIs like Dired/Magit.
 (add-hook 'text-mode-hook #'visual-line-mode)
@@ -38,31 +38,46 @@
   (olivetti-body-width 100))
 #+end_src
 
+* Popups
+#+begin_src emacs-lisp
+(use-package eldoc-box
+  :ensure t
+  :hook (eldoc-mode . eldoc-box-hover-at-point-mode)
+  :bind (:map prog-mode-map
+         ("C-c d" . eldoc-box-help-at-point))
+  :custom
+  (eldoc-box-only-multi-line t)
+  (eldoc-box-clear-with-C-g t)
+  (eldoc-box-hover-display-frame-above-point t))
+#+end_src
+
 * Fonts
 Default font via =default-frame-alist= so new GUI frames get the right
 geometry before mapping. Only fixed-pitch and variable-pitch are set here.
 Tab-bar faces are NOT touched: they come from the theme.
 #+begin_src emacs-lisp
-(add-to-list 'default-frame-alist '(font . "JetBrainsMono Nerd Font-12:weight=light"))
+(defconst my/mono "JetBrainsMono Nerd Font")
+(defconst my/sans "Montserrat")
+
+;; Startup geometry: default font only to avoid PGTK resize flicker.
+(add-to-list 'default-frame-alist
+             `(font . ,(format "%s-12:weight=light" my/mono)))
+
+(custom-theme-set-faces
+ 'user
+ `(default        ((t (:family ,my/mono :height 120 :weight light))))
+ `(fixed-pitch    ((t (:family ,my/mono :height 1.0 :weight light))))
+ `(variable-pitch ((t (:family ,my/sans :height 1.08 :weight regular))))
+ `(tab-bar ((t (:family ,my/sans :height 130 :weight regular :box nil :overline nil)))))
+
+;; Unload previous themes on switch without touching `user'.
+(advice-add 'load-theme :before
+            (lambda (&rest _)
+              (dolist (th custom-enabled-themes)
+                (unless (eq th 'user)
+                  (disable-theme th)))))
+
 (load-theme 'spacegrey t)
-
-(defun my/apply-font-overrides (&optional frame)
-  "(Re)apply fixed-pitch and variable-pitch fonts on graphical FRAME."
-  (let ((frame (or (and (framep frame) frame) (selected-frame))))
-    (when (display-graphic-p frame)
-        (set-face-attribute 'fixed-pitch frame
-                            :family "JetBrainsMono Nerd Font"
-                            :height 1.0
-                            :weight 'light)
-        (set-face-attribute 'variable-pitch frame
-                            :family "Montserrat"
-                            :height 1.08
-                          :weight 'regular))))
-
-(add-hook 'enable-theme-functions #'my/apply-font-overrides)
-(if (daemonp)
-    (add-hook 'server-after-make-frame-hook #'my/apply-font-overrides)
-  (add-hook 'window-setup-hook #'my/apply-font-overrides))
 #+end_src
 
 * Padding
@@ -75,6 +90,7 @@ Tab-bar faces are NOT touched: they come from the theme.
       :header-line-width 4
       :mode-line-width 4
       :tab-width 4       ; only tab-related UI line left; remove to drop tab box padding
+      :tab-bar-width 0
       :right-divider-width 30
       :scroll-bar-width 8))
   (spacious-padding-subtle-frame-lines (not (daemonp)))
@@ -101,73 +117,38 @@ Tab-bar faces are NOT touched: they come from the theme.
 #+end_src
 
 * Tabs & Workspaces
-** Workspace behaviour
+=tab-bar= owns tab creation, placement and history. =tabspaces= owns workspace membership. =tabi= displays captions and preserves a remote tab's host on rename. This configuration deliberately uses Unicode location icons only: local =⌂=, remote =⇄=. There is no file-type icon provider or Org-specific tab hook.
+
+Replace your entire old section, tangle, and restart once. Keep the existing Elpaca setup elsewhere in your init. The local checkout below must contain =tabi-name-project-or-remote= and =tabi-remote-names-mode=.
+
+** New tabs, history and projects
 #+begin_src emacs-lisp
-(defun my/tab-buffers (tab i)
-  "Return buffers for TAB (1-based index I), integrating with `tabspaces-mode'."
-  (if (and (bound-and-true-p tabspaces-mode) (fboundp 'tabspaces--buffer-list))
-      (tabspaces--buffer-list nil (1- i))
-    (tabi-default-tab-buffers tab i)))
+(require 'cl-lib)
 
 (defun my/tab-new-pure-scratch ()
-  "Create a fresh scratch buffer rooted in the home directory."
+  "Return a fresh local scratch buffer rooted at home."
   (let ((buf (generate-new-buffer "*scratch*")))
     (with-current-buffer buf
       (lisp-interaction-mode)
-      (setq default-directory (expand-file-name "~/")))
+      (setq-local default-directory (expand-file-name "~/")))
     buf))
 
 (defun my/tab-new-rightmost (&optional name)
-  "Open a tab on the far right; with a prefix, ask for a fixed name."
+  "Open a tab at the far right; with a prefix argument, ask for a name."
   (interactive (list (when current-prefix-arg (read-string "Fixed tab name: "))))
   (let ((tab-bar-new-tab-to 'rightmost)) (tab-new))
   (when (and name (not (string-empty-p name))) (tab-rename name)))
 
-(defun my/tabspaces-register-buffer (buf)
-  (when (and (bound-and-true-p tabspaces-mode) (buffer-live-p buf))
-    (set-frame-parameter nil 'buffer-list
-                         (cons buf (delq buf (frame-parameter nil 'buffer-list))))))
-
-(defun my/tabspaces-register-dired ()
-  (when (derived-mode-p 'dired-mode) (my/tabspaces-register-buffer (current-buffer))))
-(add-hook 'dired-mode-hook #'my/tabspaces-register-dired)
-(with-eval-after-load 'dirvish (setq dirvish-reuse-session 'open))
-
-(defun my/buffer-in-other-tab-p (buf)
-  (cl-loop for tab in (funcall tab-bar-tabs-function) for i from 0
-           thereis (and (not (eq (car tab) 'current-tab))
-                        (memq buf (tabspaces--buffer-list nil i)))))
-
-(defun my/kill-or-detach-buffer ()
-  "Detach a shared buffer from this tab; otherwise kill it."
-  (interactive)
-  (if (and (bound-and-true-p tabspaces-mode) (my/buffer-in-other-tab-p (current-buffer)))
-      (progn (message "Detached %s from this tab (still open elsewhere)" (buffer-name))
-             (tabspaces-remove-current-buffer))
-    (kill-current-buffer)))
-
-(defun my/babel-session-to-tab ()
-  (when-let* (((bound-and-true-p tabspaces-mode))
-              ((derived-mode-p 'org-mode))
-              (info (org-babel-get-src-block-info 'no-eval))
-              (session (cdr (assq :session (nth 2 info))))
-              ((stringp session)) ((not (equal session "none")))
-              (buf (or (get-buffer session) (get-buffer (format "*%s*" session)))))
-    (my/tabspaces-register-buffer buf)))
-(with-eval-after-load 'org (add-hook 'org-babel-after-execute-hook #'my/babel-session-to-tab))
-#+end_src
-
-** Connect the pieces
-#+begin_src emacs-lisp
-(use-package project
-  :ensure nil
-  :custom
-  (project-vc-extra-root-markers '(".project" "pyproject.toml" "Snakefile" "pixi.toml" "_setup.org"))
-  (project-switch-commands '((project-find-file "Find file") (project-dired "Dired")
-                             (project-vc-dir "VC-Dir") (project-eshell "Eshell"))))
+(defun my/tab-bar-tabs-no-leading-separator ()
+  "Keep native tab separators between tabs, but not before the first."
+  (let ((items (tab-bar-format-tabs)))
+    (if (eq (car-safe (car items)) 'sep-1)
+        (cdr items)
+      items)))
 
 (use-package tab-bar
   :ensure nil
+  :demand t
   :custom
   (tab-bar-show 1)
   (tab-bar-close-button-show nil)
@@ -175,11 +156,122 @@ Tab-bar faces are NOT touched: they come from the theme.
   (tab-bar-new-tab-to 'right)
   (tab-bar-select-tab-modifiers '(meta))
   (tab-bar-tab-hints nil)
-  (tab-bar-format '(tab-bar-format-tabs tab-bar-format-align-right tab-bar-format-global))
+  (tab-bar-auto-width nil)
+  ;; (tab-bar-separator (concat "  " (propertize "╿" 'face 'shadow) "  "))
+  ;; (tab-bar-separator (concat "  " (propertize "｜" 'face 'shadow) "  "))
+  (tab-bar-separator (concat "  " (propertize "╵" 'face 'shadow) "  "))
+  (tab-bar-format '(my/tab-bar-tabs-no-leading-separator
+                  tab-bar-format-align-right
+                  tab-bar-format-global))
   :config
   (tab-bar-history-mode 1)
   (tab-bar-mode 1))
 
+(use-package project
+  :ensure nil
+  :custom
+  (project-vc-extra-root-markers
+   '(".project" "pyproject.toml" "Snakefile" "pixi.toml" "_setup.org"))
+  (project-switch-commands
+   '((project-find-file "Find file") (project-dired "Dired")
+     (project-vc-dir "VC-Dir") (project-eshell "Eshell"))))
+#+end_src
+
+** Personal caption policies
+Default: use the local project name when available, otherwise the buffer name. On remote tabs the real host is encoded separately from the label. The naming function below is explicitly installed in the next block. The two private tabi helpers here are specific to your local checkout; no changes to the package are needed.
+
+** Appearance and interaction
+#+begin_src emacs-lisp
+(defun my/tab-spectrum-label (ctx)
+  "Render Tabi's usual label with a position-based foreground on GUI frames."
+  (let ((frame (plist-get ctx :frame)))
+    (if (not (display-graphic-p frame))
+        (tabi-segment-label ctx)       ; Keep the native label on terminals.
+      (let* ((slot (mod (1- (plist-get ctx :index)) 7))
+             ;; Start near pink, then advance evenly around the color wheel.
+             (hue (mod (+ 0.94 (/ slot 7.0)) 1.0))
+             (dark (eq (frame-parameter frame 'background-mode) 'dark))
+             (rgb (color-hsl-to-rgb hue (if dark 0.95 0.78)
+                                    (if dark 0.68 0.30)))
+             (ink (apply #'color-rgb-to-hex (append rgb '(2))))
+             (label (copy-sequence (plist-get ctx :label))))
+        ;; Set only the foreground, before Tabi applies inactive dimming.
+        ;; Do not mutate the stored name or the caller's context.
+        (add-face-text-property 0 (length label) `(:foreground ,ink) nil label)
+        (tabi-segment-label (plist-put (copy-sequence ctx) :label label))))))
+
+(use-package tabi
+  :ensure (:repo "~/git-repos/tabi")
+  ;; :ensure (:host github :repo "MartinBagar/tabi"
+  ;;                :branch "main" :files (:defaults "*.el"))
+  :demand t
+  :custom
+  (tabi-name-style 'project-or-file)
+  (tabi-icon-function #'tabi-nerd-icons-location)
+  (tabi-nerd-icons-local-icon  '(nerd-icons-mdicon . "nf-md-home"))
+  (tabi-nerd-icons-remote-icon '(nerd-icons-codicon . "nf-cod-remote"))
+  (tabi-icon-dim 0.50)
+  (tabi-label-dim 0.30)
+  (tabi-underline-color 'link)
+  (tabi-badge-overrides nil)
+  (tabi-underline-padding 3)
+  ;; (tabi-format '((tabi-segment-icon :gap (:local 3 :remote 1))
+  (tabi-format '((tabi-segment-icon :gap (:local 3 :remote 1))
+                 (tabi-segment-badge :gap 3)
+                 (tabi-nerd-icons-file-segment :gap 2)
+                 ;; (tabi-segment-label :gap 3)
+                 (my/tab-spectrum-label :gap 3)
+                 tabi-dirty-segment))
+  :custom-face
+  (tabi-nerd-icons-location-face ((t (:weight bold))))
+  (tabi-nerd-icons-local-face  ((t (:foreground "#88c0d0"))))
+  (tabi-nerd-icons-remote-face ((t (:foreground "#ff9900"))))
+  (tabi-label ((t (:weight semi-bold))))
+  (tabi-badge ((t (:height 0.75 :weight semi-bold))))
+  :config
+  (require 'tabi-nerd-icons)
+  (require 'tabi-dirty)
+  (require 'tabi-pointer)
+  (setq tab-bar-tab-name-function #'tabi-name-project-or-remote)
+  (tabi-mode 1)
+  (tabi-remote-names-mode 1)
+  (tabi-dirty-mode 1)
+  (tabi-pointer-mode 1))
+
+(use-package tabi-dirty
+  :ensure nil
+  :after tabi
+  :demand t
+  :custom
+  (tabi-dirty-glyph "•")
+  :custom-face
+  (tabi-dirty-indicator ((t (:inherit warning :height 1.0 :weight bold))))
+  :config
+  (tabi-dirty-mode 1))
+
+(use-package tabi-nerd-icons
+  :ensure nil
+  :after tabi
+  :demand t
+  :custom-face
+  ;; (tabi-nerd-icons-location-face ((t (:height 1.10 :weight bold))))
+  (tabi-nerd-icons-file-face     ((t (:height 0.75)))))
+
+(use-package tabi-svg
+  :ensure nil
+  :after tabi
+  :demand t
+  :custom
+  (tabi-svg-size 20)           ; exact icon size in px (never auto-shrunk)
+  (tabi-svg-width nil)         ; nil = 14 px (no side padding), or e.g. 20 for wider slot
+  (tabi-svg-height nil)        ; nil = 20 px (6 px alignment room), or explicit px
+  (tabi-svg-align 'center)     ; top, center, or bottom
+  :config
+  (tabi-svg-mode 1))
+#+end_src
+
+** Workspace isolation and buffer lifecycle
+#+begin_src emacs-lisp
 (use-package tabspaces
   :ensure t
   :hook (elpaca-after-init . tabspaces-mode)
@@ -189,112 +281,51 @@ Tab-bar faces are NOT touched: they come from the theme.
   (tabspaces-include-buffers nil)
   (tabspaces-project-fallback-to-tab nil)
   (tabspaces-session nil))
+
+(defun my/tabspaces-register-buffer (buf)
+  "Register live BUF in the current workspace's frame buffer list."
+  (when (and (bound-and-true-p tabspaces-mode) (buffer-live-p buf))
+    (set-frame-parameter nil 'buffer-list
+                         (cons buf (remq buf (frame-parameter nil 'buffer-list))))))
+
+(defun my/tabspaces-register-dired ()
+  (when (derived-mode-p 'dired-mode)
+    (my/tabspaces-register-buffer (current-buffer))))
+(add-hook 'dired-mode-hook #'my/tabspaces-register-dired)
+(with-eval-after-load 'dirvish (setq dirvish-reuse-session 'open))
+
+(defun my/buffer-in-other-tab-p (buf)
+  "Return non-nil if another tab in this frame owns BUF."
+  (cl-loop for tab in (funcall tab-bar-tabs-function)
+           for i from 0
+           thereis (and (not (eq (car tab) 'current-tab))
+                        (memq buf (tabspaces--buffer-list nil i)))))
+
+(defun my/kill-or-detach-buffer ()
+  "Detach a shared buffer from this workspace; otherwise kill it."
+  (interactive)
+  (if (and (bound-and-true-p tabspaces-mode)
+           (my/buffer-in-other-tab-p (current-buffer)))
+      (progn (message "Detached %s from this tab (still open elsewhere)" (buffer-name))
+             (tabspaces-remove-current-buffer))
+    (kill-current-buffer)))
+
+(defun my/babel-session-to-tab ()
+  "Register the named Org Babel session buffer, if it exists."
+  (when-let* (((bound-and-true-p tabspaces-mode))
+              ((derived-mode-p 'org-mode))
+              (info (org-babel-get-src-block-info 'no-eval))
+              (session (cdr (assq :session (nth 2 info))))
+              ((stringp session)) ((not (equal session "none")))
+              (buf (or (get-buffer session) (get-buffer (format "*%s*" session)))))
+    (my/tabspaces-register-buffer buf)))
+(with-eval-after-load 'org
+  (add-hook 'org-babel-after-execute-hook #'my/babel-session-to-tab))
 #+end_src
 
-** Appearance (=tabi=)
-Tab icons, remote host badges, active underline, process indicators, and
-dirty indicators are handled by =tabi-mode=. Customize appearance options
-via =M-x customize-group RET tabi=.
+** Quick checks after tangling and restarting
+1. In a local Python file, local Org file and local Dired buffer, expect the same =⌂= and no host badge. There is deliberately no file-type glyph.
+2. In an automatically named tab, select a remote file. Expect =⇄ atlas LABEL= for host =atlas=. On an old explicitly named tab, use =M-x tab-rename RET RET= first if you want to discard its fixed name. Check =M-: tab-bar-tab-name-function RET=: it should be =my/tab-name=. Inspect the stored name with =M-: (alist-get 'name (assq 'current-tab (tab-bar-tabs))) RET=. If the stored name has the host but the badge looks absent, inspect the badge face/size; if the host is missing from the stored name, check the selected buffer's =default-directory= and naming policy.
+3. Click the location icon or badge on an inactive tab: it should select the tab normally. Clicking either on the already selected tab has no separate action. To test custom dispatch, modify a displayed file, focus a clean window in the same tab, then press and release =●=: focus should return to the modified file. No save is performed.
+4. Compare a local Org tab and a local non-Org tab in the same frame and theme. Selected vs. unselected label dimming is intentional; file-type-dependent styling is not. Temporarily evaluate =(progn (setq my/tab-label-dim 0) (force-mode-line-update t))= to remove that variable. If visiting Org still changes both tabs, this config has no major-mode branch for faces: compare with Org-related face/variable-pitch hooks in the rest of your init before changing tabi.
 
-#+begin_src emacs-lisp
-(use-package tabi
-  :ensure nil
-  :load-path "/home/mabagar/git-repos/tabi"
-  :after tab-bar
-  :demand t
-  :init
-  (defun my/tabi-icon-local (tab)
-    "Show a repo icon when TAB's buffer is inside a project, else a laptop."
-    (let* ((buf (if (eq (car tab) 'current-tab)
-                    (window-buffer (selected-window))
-                  (let ((m (alist-get 'wc-point tab)))
-                    (and (markerp m) (marker-buffer m)))))
-           (dir (and (buffer-live-p buf)
-                     (buffer-local-value 'default-directory buf))))
-      (if (and dir (project-current nil dir))
-          (nerd-icons-octicon "nf-oct-repo")
-        (nerd-icons-mdicon "nf-md-laptop"))))
-
-  (defun my/tabi-icon-cluster (_tab)
-    "Server glyph for HPC / compute nodes."
-    (nerd-icons-faicon "nf-fa-server"))
-
-  (defun my/tabi-icon-remote-host (_tab)
-    "Remote connection glyph for general SSH hosts."
-    (nerd-icons-codicon "nf-cod-vm_connect"))
-
-  :custom
-  (tab-bar-tab-name-function #'tabi-name-from-buffer)
-  (tabi-tab-buffers-function #'my/tab-buffers)
-  (tabi-icon-function #'tabi-icon-from-rules)
-  (tabi-icons
-   '((local                            . (my/tabi-icon-local       . font-lock-function-name-face))
-     ("\\`\\(harambe\\|jean-zay\\)\\'" . (my/tabi-icon-cluster     . font-lock-keyword-face))
-     ("\\`charon\\'"                   . (my/tabi-icon-remote-host . success))
-     (remote                           . (my/tabi-icon-remote-host . font-lock-constant-face))))
-  (tabi-icon-dim 0.45)
-  (tabi-underline-color 'font-lock-keyword-face)
-  (tabi-padding-left 0.75)
-  (tabi-padding-right 1.75)
-  (tabi-icon-gap 2.5)
-  (tabi-badge-gap 1.25)
-  (tabi-label-gap 1.5)
-  (tabi-dirty-reserve nil)
-  :custom-face
-  (tabi-icon  ((t (:height 1.05))))
-  (tabi-badge ((t (:height 0.72 :weight semi-bold :inherit shadow))))
-
-  :config
-  (add-hook 'window-buffer-change-functions (lambda (&rest _) (tabi-redraw)))
-  (tabi-mode 1))
-
-(use-package tabi-process
-  :ensure nil
-  :load-path "/home/mabagar/git-repos/tabi"
-  :after (tabi nerd-icons)
-  :custom
-  (tabi-process-string (nerd-icons-codicon "nf-cod-gear"))
-  (tabi-process-reserve nil)
-  :config
-  (tabi-process-mode 1))
-
-(use-package tabi-dirty
-  :ensure nil
-  :load-path "/home/mabagar/git-repos/tabi"
-  :after (tabi nerd-icons)
-  :custom
-  (tabi-dirty-string (nerd-icons-faicon "nf-fa-floppy_disk"))
-  :config
-  (tabi-dirty-mode 1))
-#+end_src
-
-*** Optional UI recipes (not tangled)
-Evaluate a recipe to try it. To keep it, move it to an ordinary source block
-after the =tabi= setup. In host rules, nil means keep the icon's own colour.
-
-#+begin_src emacs-lisp :tangle no
-;; Blue home, green charon, purple harambe, orange other remotes.
-(setq tabi-icon-function #'tabi-icon-from-rules
-      tabi-icons '((local . (tabi-icon-home . "#82AAFF"))
-                   ("\\`charon\\'" . (tabi-icon-remote . "#A6E3A1"))
-                   ("\\`harambe\\'" . (tabi-icon-remote . "#CBA6F7"))
-                   (remote . (tabi-icon-remote . "#FAB387"))))
-(tabi-redraw)
-#+end_src
-#+begin_src emacs-lisp :tangle no
-;; File/mode icon everywhere, with nerd-icons' native colours when enabled.
-(setq tab-bar-tab-name-function #'tabi-name-from-buffer
-      tabi-icon-function #'tabi-icon-from-buffer)
-(tabi-redraw)
-#+end_src
-#+begin_src emacs-lisp :tangle no
-;; Hybrid: change only the local rule; keep all existing remote rules.
-(setq tabi-icon-function #'tabi-icon-from-rules)
-(setf (alist-get 'local tabi-icons) '(tabi-icon-from-buffer . nil))
-(tabi-redraw)
-#+end_src
-#+begin_src emacs-lisp :tangle no
-;; Prefer project/directory labels? This changes names, not icons.
-(setq tab-bar-tab-name-function #'tabi-dynamic-name)
-(tabi-redraw)
-#+end_src
