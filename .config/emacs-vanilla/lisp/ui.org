@@ -67,7 +67,7 @@ Tab-bar faces are NOT touched: they come from the theme.
  'user
  `(default        ((t (:family ,my/mono :height 120 :weight light))))
  `(fixed-pitch    ((t (:family ,my/mono :height 1.0 :weight light))))
- `(variable-pitch ((t (:family ,my/sans :height 1.08 :weight regular))))
+ `(variable-pitch ((t (:family ,my/sans :height 1.00 :weight regular))))
  `(tab-bar ((t (:family ,my/sans :height 130 :weight regular :box nil :overline nil)))))
 
 ;; Unload previous themes on switch without touching `user'.
@@ -255,6 +255,8 @@ Default: use the local project name when available, otherwise the buffer name. O
   :demand t
   :custom-face
   ;; (tabi-nerd-icons-location-face ((t (:height 1.10 :weight bold))))
+  (tabi-nerd-icons-local-face  ((t (:foreground "#88c0d0" :weight thin))))
+  (tabi-nerd-icons-remote-face ((t (:foreground "#ff9900" :weight bold))))
   (tabi-nerd-icons-file-face     ((t (:height 0.75)))))
 
 (use-package tabi-svg
@@ -262,10 +264,9 @@ Default: use the local project name when available, otherwise the buffer name. O
   :after tabi
   :demand t
   :custom
-  (tabi-svg-size 20)           ; exact icon size in px (never auto-shrunk)
-  (tabi-svg-width nil)         ; nil = 14 px (no side padding), or e.g. 20 for wider slot
-  (tabi-svg-height nil)        ; nil = 20 px (6 px alignment room), or explicit px
-  (tabi-svg-align 'center)     ; top, center, or bottom
+  (tabi-svg-size 20)
+  (tabi-svg-weight 'medium) ; or 'semi-light, 'light, 'medium, 'semi-bold, 'bold, etc.
+  (tabi-svg-align 'center)
   :config
   (tabi-svg-mode 1))
 #+end_src
