@@ -25,7 +25,7 @@
   (dirvish-side-width 35)
   (dirvish-header-line-format '(:left (path) :right (yank free-space)))
   (dirvish-mode-line-format '(:left (sort omit symlink) :right (vc-info index)))
-  (dirvish-reuse-session t)
+  (dirvish-reuse-session nil)
   (dirvish-subtree-always-show-state t)
   (dirvish-quick-access-entries
    '(("h" "~/"                       "Home")
@@ -34,19 +34,34 @@
   :config
   (dirvish-side-follow-mode 1)
 
-  ;; Keep Dired buffers alive in background tabs when switching tabs under `tabspaces-mode'
-  (define-advice dirvish-winbuf-change-h (:around (orig-fn window) my/keep-tab-dired)
-    (let* ((old-tab (with-selected-window window (dirvish-prop :tab)))
-           (cur-tab (tab-bar--current-tab-index)))
-      (if (and (bound-and-true-p tabspaces-mode)
-               old-tab
-               (not (equal old-tab cur-tab)))
-          nil
-        (funcall orig-fn window))))
-  
-    :bind
-    (("C-c d" . dirvish-side)
-     :map dirvish-mode-map
+  (defun my/dired-buffer-in-other-tab-p (buf)
+    "Return non-nil if BUF is owned or displayed by another tab in this frame."
+    (and (buffer-live-p buf)
+         (cl-loop for tab in (funcall tab-bar-tabs-function)
+                  for i from 0
+                  thereis (and (not (eq (car tab) 'current-tab))
+                               (or (and (bound-and-true-p tabspaces-mode)
+                                        (memq buf (tabspaces--buffer-list nil i)))
+                                   (member (buffer-name buf)
+                                           (window-state-buffers (alist-get 'wc tab))))))))
+
+  (define-advice dirvish--clear-session (:around (orig-fn dv &rest args) my/keep-other-tab-dired)
+    "Do not kill Dired buffers that are still displayed in background tabs."
+    (let ((orig-kill (symbol-function 'kill-buffer)))
+      (cl-letf (((symbol-function 'kill-buffer)
+                 (lambda (&optional buffer-or-name)
+                   (let ((buf (if buffer-or-name
+                                  (get-buffer buffer-or-name)
+                                (current-buffer))))
+                     (unless (and buf
+                                  (with-current-buffer buf
+                                    (derived-mode-p 'dired-mode))
+                                  (my/dired-buffer-in-other-tab-p buf))
+                       (funcall orig-kill buffer-or-name))))))
+        (apply orig-fn dv args))))
+  :bind
+  (("C-c d" . dirvish-side)
+   :map dirvish-mode-map
    ("TAB" . dirvish-subtree-toggle)
    ("a"   . dirvish-quick-access)
    ("f"   . dirvish-file-info-menu)

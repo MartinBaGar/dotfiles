@@ -701,6 +701,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
           "n"   #'tab-new
           "N"   #'my/tab-new-rightmost
           "r"   #'tab-rename
+          "R"   #'my/tab-restore
           "u"   (lambda () (interactive) (tab-rename ""))
           "x"   #'tabspaces-close-workspace
           "d"   #'tab-close
