@@ -271,13 +271,7 @@
 
    ;; Use a separate lightweight backend for commit messages.
    gptel-commit-backend
-   (gptel-make-openai "Mistral-Commits"
-     :host "api.mistral.ai"
-     :endpoint "/v1/chat/completions"
-     :protocol "https"
-     :stream t
-     :key #'gptel-api-key-from-auth-source
-     :models '(codestral-latest))
+   (gptel-get-backend "Albert")
 
    ;; Exclude generated or noisy files from the supplied diff.
    gptel-commit-diff-excludes
