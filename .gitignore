@@ -11,5 +11,6 @@
 !.config/emacs-vanilla/early-init.el
 !.config/emacs-vanilla/themes
 !.config/emacs-vanilla/lisp
+!.config/emacs-vanilla/assets
 /.config/emacs-vanilla/lisp/*.el
 !.config/emacs-vanilla/templates

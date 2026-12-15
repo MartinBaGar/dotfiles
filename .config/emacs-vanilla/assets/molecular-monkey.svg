@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="264" height="216" viewBox="0 0 264 216">
+  <title>Valence — a monkey hanging by its tail from a molecular ring</title>
+  <g stroke="#518c9e" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <path d="M34 47 54 14H93L113 47 93 80H54Z M60 23H87 M101 47 87 70 M46 47 60 70 M113 47 152 24 190 46 226 25 M190 46 215 78"/>
+    <g fill="#99d4c9"><circle cx="34" cy="47" r="6"/><circle cx="54" cy="14" r="6"/><circle cx="93" cy="14" r="6"/><circle cx="113" cy="47" r="7"/><circle cx="93" cy="80" r="6"/><circle cx="54" cy="80" r="6"/><circle cx="152" cy="24" r="6"/><circle cx="190" cy="46" r="7"/></g>
+    <g fill="#efa36f"><circle cx="226" cy="25" r="8"/><circle cx="215" cy="78" r="6"/></g>
+  </g>
+  <g fill="none" stroke="#956346" stroke-linecap="round" stroke-linejoin="round">
+    <path stroke-width="8" d="M119 143C73 117 167 105 145 68C134 48 104 67 114 82C122 94 139 83 131 75"/>
+    <path stroke-width="5" d="M111 81Q105 67 123 61"/>
+    <path stroke-width="11" d="M121 151Q95 151 89 128L82 122 M133 169Q109 187 97 169L89 172 M143 170Q153 196 175 185L181 191 M148 151Q183 177 200 145L208 141"/>
+    <ellipse cx="133" cy="153" rx="24" ry="29" fill="#b98051" stroke-width="4" transform="rotate(-22 133 153)"/>
+    <ellipse cx="138" cy="157" rx="14" ry="19" fill="#f6cf96" stroke="none"/>
+    <g fill="#efb184" stroke-width="6"><circle cx="139" cy="112" r="11"/><circle cx="193" cy="122" r="11"/></g>
+    <g transform="rotate(10 166 117)">
+      <path d="M137 118Q134 95 158 89L153 82Q167 81 173 90Q195 94 195 118Q195 145 166 146Q138 145 137 118Z" fill="#b98051" stroke-width="4"/>
+      <path d="M166 107C148 92 138 114 149 124C139 143 191 148 184 125C194 108 179 95 166 107Z" fill="#ffe0ac" stroke="none"/>
+      <g fill="#392e37" stroke="none"><ellipse cx="157" cy="117" rx="2.7" ry="3.8"/><ellipse cx="176" cy="117" rx="2.7" ry="3.8"/><ellipse cx="166" cy="124" rx="3.2" ry="2"/></g>
+      <path stroke="#523c39" stroke-width="2.4" d="M159 130Q167 137 175 129"/>
+    </g>
+  </g>
+</svg>
