@@ -116,11 +116,14 @@ Babel blocks work identically whether running locally or over SSH."
     (let* ((name-str (symbol-name name))
            (execute-sym      (intern (format "org-babel-execute:%s" name-str)))
            (expand-sym       (intern (format "org-babel-expand-body:%s" name-str)))
+           (init-session-sym (intern (format "org-babel-%s-initiate-session" name-str)))
            (prep-session-sym (intern (format "org-babel-prep-session:%s" name-str)))
+           (load-session-sym (intern (format "org-babel-load-session:%s" name-str)))
            (edit-prep-sym    (intern (format "org-babel-edit-prep:%s" name-str)))
            (header-args-sym  (intern (format "org-babel-header-args:%s" name-str)))
            (default-sym      (intern (format "org-babel-default-header-args:%s" name-str))))
       `(progn
+         (require 'ob-python)
 	 (defalias ',execute-sym      #'org-babel-execute:python)
 	 (defun ,expand-sym (body params)
            "Expand BODY according to PARAMS, matching what
@@ -128,12 +131,15 @@ Babel blocks work identically whether running locally or over SSH."
 \(which no longer expose a standalone `org-babel-expand-body:python'\)."
            (org-babel-expand-body:generic
             body params (org-babel-variable-assignments:python params)))
+         (defalias ',init-session-sym #'org-babel-python-initiate-session)
 	 (defalias ',prep-session-sym #'org-babel-prep-session:python)
+         (defalias ',load-session-sym #'org-babel-load-session:python)
 	 (defalias ',edit-prep-sym    #'my/org-babel-edit-prep-python-session-a)
 	 (defvaralias ',header-args-sym 'org-babel-header-args:python)
 	 (add-to-list 'org-src-lang-modes (cons ,name-str 'python))
 	 (add-to-list 'org-babel-tangle-lang-exts (cons ,name-str "py"))
 	 (defvar ,default-sym ',header-args)
+         (setq ,default-sym ',header-args)
 	 (put ',default-sym 'safe-local-variable #'listp)
 	 (add-to-list 'org-structure-template-alist (cons ,name-str ,(format "src %s" name-str))))))
 
@@ -149,7 +155,16 @@ Babel blocks work identically whether running locally or over SSH."
   (def-python-babel-preset! pyviz
 			    (:session . "pyviz-session")
 			    (:results . "output")
-			    (:exports . "code")))
+			                      (:exports . "code"))
+  (defun my/org-babel-python-with-params-a (orig-fn &optional session params)
+    "Bind `org-babel-python-command' from `:python' in PARAMS."
+    (let ((org-babel-python-command
+           (or (cdr (assq :python params))
+               org-babel-python-command)))
+      (funcall orig-fn session params)))
+
+  (advice-add 'org-babel-python-initiate-session :around #'my/org-babel-python-with-params-a)
+  (advice-add 'org-babel-prep-session:python :around #'my/org-babel-python-with-params-a))
 #+end_src
 * Typst
 #+begin_src emacs-lisp

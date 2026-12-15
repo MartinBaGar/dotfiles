@@ -63,6 +63,7 @@
                 "launcher.org"
                 "editor.org"
                 "ui.org"
+                "home-config.org"
                 "org-config.org"
                 "file-management.org"
                 "programming.org"

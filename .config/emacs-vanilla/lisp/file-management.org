@@ -16,49 +16,32 @@
   (dired-recursive-copies 'always)
   (dired-recursive-deletes 'top))
 
+(use-package async
+  :ensure t
+  :demand t
+  :config
+  (require 'dired-async)
+  (dired-async-mode 1))
+
 (use-package dirvish
   :ensure t
-  :init
-  (dirvish-override-dired-mode)
+  :demand t
   :custom
-  (dirvish-attributes '(vc-state subtree-state nerd-icons collapse git-msg file-size))
+  (dirvish-attributes
+   '(vc-state subtree-state nerd-icons collapse git-msg file-size))
   (dirvish-side-width 35)
   (dirvish-header-line-format '(:left (path) :right (yank free-space)))
-  (dirvish-mode-line-format '(:left (sort omit symlink) :right (vc-info index)))
-  (dirvish-reuse-session nil)
+  (dirvish-mode-line-format
+   '(:left (sort omit symlink) :right (vc-info index)))
+  (dirvish-reuse-session t)
   (dirvish-subtree-always-show-state t)
   (dirvish-quick-access-entries
    '(("h" "~/"                       "Home")
      ("o" "~/org/"                   "Org")
      ("c" "~/.config/emacs-vanilla/" "Emacs Config")))
   :config
+  (dirvish-override-dired-mode)
   (dirvish-side-follow-mode 1)
-
-  (defun my/dired-buffer-in-other-tab-p (buf)
-    "Return non-nil if BUF is owned or displayed by another tab in this frame."
-    (and (buffer-live-p buf)
-         (cl-loop for tab in (funcall tab-bar-tabs-function)
-                  for i from 0
-                  thereis (and (not (eq (car tab) 'current-tab))
-                               (or (and (bound-and-true-p tabspaces-mode)
-                                        (memq buf (tabspaces--buffer-list nil i)))
-                                   (member (buffer-name buf)
-                                           (window-state-buffers (alist-get 'wc tab))))))))
-
-  (define-advice dirvish--clear-session (:around (orig-fn dv &rest args) my/keep-other-tab-dired)
-    "Do not kill Dired buffers that are still displayed in background tabs."
-    (let ((orig-kill (symbol-function 'kill-buffer)))
-      (cl-letf (((symbol-function 'kill-buffer)
-                 (lambda (&optional buffer-or-name)
-                   (let ((buf (if buffer-or-name
-                                  (get-buffer buffer-or-name)
-                                (current-buffer))))
-                     (unless (and buf
-                                  (with-current-buffer buf
-                                    (derived-mode-p 'dired-mode))
-                                  (my/dired-buffer-in-other-tab-p buf))
-                       (funcall orig-kill buffer-or-name))))))
-        (apply orig-fn dv args))))
   :bind
   (("C-c d" . dirvish-side)
    :map dirvish-mode-map
@@ -81,6 +64,143 @@
   :after dirvish
   :init
   (dired-async-mode 1)
-  :bind (:map dirvish-mode-map
+  :bind
+  (:map dirvish-mode-map
               ("R" . dirvish-rsync)))
+#+end_src
+
+* Tabs and workspaces
+** Native tabs
+
+=C-x t 2= opens Home on the right. =C-x t N= retains the native absolute-position command. =M-x my/tab-new-rightmost= opens at the end; with a prefix it prompts for a name. Use numbers or rename tabs when several are still displaying Home.
+
+#+begin_src emacs-lisp
+(defun my/tab-new-rightmost (&optional name)
+  "Open Home at the far right; with a prefix, prompt for NAME."
+  (interactive (list (when current-prefix-arg (read-string "Fixed tab name: "))))
+  (tab-new-to -1)
+  (when (and name (not (string-empty-p name))) (tab-rename name)))
+
+(defun my/tab-bar-tabs-no-leading-separator ()
+  "Keep the separator between tabs, not before the first."
+  (let ((items (tab-bar-format-tabs)))
+    (if (eq (caar items) 'sep-1) (cdr items) items)))
+
+(use-package tab-bar
+  :ensure nil
+  :demand t
+  :custom
+  (tab-bar-show 1)
+  (tab-bar-new-tab-choice #'my/home-buffer)
+  (tab-bar-new-tab-to 'right)
+  (tab-bar-close-button-show nil)
+  (tab-bar-select-tab-modifiers '(meta))
+  (tab-bar-tab-hints nil)
+  (tab-bar-auto-width nil)
+  (tab-bar-format
+   '(my/tab-bar-tabs-no-leading-separator
+     tab-bar-format-align-right
+     tab-bar-format-global))
+  :config
+  (setq tab-bar-separator
+        (concat "  " (propertize "╵" 'face 'shadow) "  "))
+  (tab-bar-mode 1)
+  (tab-bar-history-mode 1))
+#+end_src
+
+** Projects and membership
+
+=p= on Home uses ordinary project switching in this tab. The separate Tabspaces project command can still use its own shared =*scratch*=; it overrides the normal tab choice internally. No private function is patched to change that.
+
+#+begin_src emacs-lisp
+(setopt project-vc-extra-root-markers
+        '(".project" "pyproject.toml" "Snakefile" "pixi.toml" "_setup.org")
+        project-switch-commands
+        '((project-find-file "Find file") (project-dired "Dired")
+          (project-vc-dir "VC-Dir") (project-eshell "Eshell")))
+
+(use-package tabspaces
+  :ensure t
+  :demand t
+  :custom
+  (tabspaces-use-filtered-buffers-as-default t)
+  (tabspaces-remove-to-default nil)
+  (tabspaces-include-buffers nil)
+  (tabspaces-project-fallback-to-tab nil)
+  (tabspaces-project-switch-opens-workspace nil)
+  (tabspaces-initialize-project-with-todo nil)
+  (tabspaces-session nil)
+  (tabspaces-session-auto-restore nil)
+  :config
+  (tabspaces-mode 1)
+  :bind ("C-c k" . tabspaces-remove-current-buffer))
+#+end_src
+
+** Tabi · presentation only
+
+Keep your original package recipe and visual choices. If you have not installed Nerd Icons fonts, install them separately for the tab and file icons. The Home screen itself needs no icon font.
+
+#+begin_src emacs-lisp
+(defun my/tab-spectrum-label (ctx)
+  "Apply a position-based foreground to Tabi labels on GUI frames."
+  (let ((frame (plist-get ctx :frame)))
+    (if (not (display-graphic-p frame))
+        (tabi-segment-label ctx)
+      (let* ((slot (mod (1- (plist-get ctx :index)) 7))
+             (hue (mod (+ 0.94 (/ slot 7.0)) 1.0))
+             (dark (eq (frame-parameter frame 'background-mode) 'dark))
+             (rgb (color-hsl-to-rgb hue (if dark 0.95 0.78)
+                                        (if dark 0.68 0.30)))
+             (ink (apply #'color-rgb-to-hex (append rgb '(2))))
+             (label (copy-sequence (plist-get ctx :label))))
+        (add-face-text-property 0 (length label) `(:foreground ,ink) nil label)
+        (tabi-segment-label (plist-put (copy-sequence ctx) :label label))))))
+
+(use-package tabi
+  :ensure (:host github :repo "MartinBagar/tabi"
+                 :branch "main" :files (:defaults "*.el"))
+  :demand t
+  :after nerd-icons
+  :custom
+  (tabi-name-style 'project-or-file)
+  (tabi-icon-function #'tabi-nerd-icons-location)
+  (tabi-nerd-icons-local-icon '(nerd-icons-mdicon . "nf-md-home"))
+  (tabi-nerd-icons-remote-icon '(nerd-icons-codicon . "nf-cod-remote"))
+  (tabi-icon-dim 0.50)
+  (tabi-label-dim 0.30)
+  (tabi-underline-color 'link)
+  (tabi-badge-overrides nil)
+  (tabi-underline-padding 3)
+  (tabi-dirty-glyph "•")
+  (tabi-svg-size 20)
+  (tabi-svg-weight 'medium)
+  (tabi-svg-align 'center)
+  (tabi-format '((tabi-segment-icon :gap (:local 3 :remote 1))
+                 (tabi-segment-badge :gap 3)
+                 (tabi-nerd-icons-file-segment :gap 2)
+                 (my/tab-spectrum-label :gap 3)
+                 tabi-dirty-segment))
+  :config
+  (require 'color)
+  (require 'tabi-nerd-icons)
+  (require 'tabi-dirty)
+  (require 'tabi-pointer)
+  (require 'tabi-svg)
+  (custom-set-faces
+   '(tabi-nerd-icons-location-face ((t (:weight bold))))
+   '(tabi-nerd-icons-local-face ((t (:foreground "#88c0d0" :weight thin))))
+   '(tabi-nerd-icons-remote-face ((t (:foreground "#ff9900" :weight bold))))
+   '(tabi-nerd-icons-file-face ((t (:height 0.75))))
+   '(tabi-label ((t (:weight semi-bold))))
+   '(tabi-badge ((t (:height 0.75 :weight semi-bold))))
+   '(tabi-dirty-indicator ((t (:inherit warning :height 1.0 :weight bold)))))
+  (setq tab-bar-tab-name-function #'tabi-name-project-or-remote)
+  (tabi-mode 1)
+  (tabi-remote-names-mode 1)
+  (tabi-dirty-mode 1)
+  (tabi-pointer-mode 1)
+  (tabi-svg-mode 1))
+
+(provide 'file-management)
+;;; file-management.el ends here
 #+end_src

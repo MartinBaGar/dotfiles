@@ -1,0 +1,109 @@
+#+TITLE: Home Config
+#+PROPERTY: header-args:emacs-lisp :tangle home-config.el :results none
+
+#+begin_src emacs-lisp
+;;; home-config.el --- Home Buffer configuration -*- lexical-binding: t; -*-
+#+end_src
+
+#+begin_src emacs-lisp
+;; (require 'spleen)
+(require 'tab-bar)
+(require 'recentf)
+(require 'project)
+(require 'browse-url)
+(require 'image)
+
+(defconst my/home-image
+  (expand-file-name
+   "assets/molecular-monkey.svg"
+   user-emacs-directory))
+
+(defconst my/molstar-url
+  "https://molstar.org/struct-viewer/beta/")
+
+(defun my/molstar-external ()
+  "Open Mol* in the external browser."
+  (interactive)
+  (browse-url-default-browser my/molstar-url))
+
+(defun my/molstar ()
+  "Open Mol* inside Emacs when XWidget WebKit is available."
+  (interactive)
+  (if (and (display-graphic-p)
+           (featurep 'xwidget-internal)
+           (require 'xwidget nil t)
+           (fboundp 'xwidget-webkit-browse-url))
+      (xwidget-webkit-browse-url my/molstar-url t)
+    (my/molstar-external)))
+
+(defun my/switch-to-any-buffer ()
+  "Focus a visible window here, or visit any live buffer."
+  (interactive)
+  (let* ((name (completing-read
+                "Any buffer: "
+                (mapcar #'buffer-name (buffer-list))
+                nil t))
+         (buffer (or (get-buffer name)
+                     (user-error "Buffer no longer exists")))
+         (window (get-buffer-window buffer (selected-frame))))
+    (if window
+        (select-window window)
+      (switch-to-buffer buffer))))
+
+(defun my/home-browse ()
+  "Open the home directory through Dired or Dirvish."
+  (interactive)
+  (dired "~/"))
+
+(defun my/home-config ()
+  "Open the Emacs configuration directory."
+  (interactive)
+  (dired user-emacs-directory))
+
+(defun my/home-workspace-buffers ()
+  "Switch to a buffer in the current workspace."
+  (interactive)
+  (call-interactively
+   (if (bound-and-true-p tabspaces-mode)
+       #'tabspaces-switch-to-buffer
+     #'switch-to-buffer)))
+
+(defun my/home-buffer (&optional refresh)
+  "Return the shared Home buffer using a personal Spleen profile."
+  (let ((spleen-title nil)
+        (spleen-show-footer nil)
+        (spleen-show-rules t)
+        (spleen-layout 'two-column)
+        (spleen-column-gap 6)
+        (spleen-quit-key "q")
+        (spleen-banner-image my/home-image)
+        (spleen-banner-image-width 240)
+        (spleen-sections
+         '((("FILES"
+             ("f" "Find file"      find-file)
+             ("r" "Recent files"   recentf-open-files)
+             ("d" "Browse home"    my/home-browse)
+             ("p" "Open project"   project-switch-project)
+             ("c" "Configuration"  my/home-config))
+            ("WORKSPACE"
+             ("b" "Local buffers"  my/home-workspace-buffers)
+             ("B" "All buffers"    my/switch-to-any-buffer)
+             ("a" "Agenda"         org-agenda)
+             ("m" "Mol* · WebKit"  my/molstar)
+             ("M" "Mol* · browser" my/molstar-external))))))
+    (spleen-buffer refresh)))
+
+(defun my/home (&optional refresh)
+  "Show Home here; with a prefix argument, rebuild it."
+  (interactive "P")
+  (when refresh
+    (clear-image-cache))
+  (switch-to-buffer (my/home-buffer refresh)))
+
+(setq initial-buffer-choice #'my/home-buffer)
+
+(keymap-global-set "C-c h" #'my/home)
+(keymap-global-set "C-x B" #'my/switch-to-any-buffer)
+
+(provide 'home)
+#+end_src
