@@ -11,11 +11,12 @@ Customized config
 #+begin_src emacs-lisp
 (use-package spleen
   :ensure
-  (:repo "/data/bari-garnier/git_repos/spleen"
-         :main "spleen.el"
-         :files ("spleen.el"
-                 "spleen-actions.el"
-                 "spleen-standalone.el"))
+  (:wait t
+   :repo "/data/bari-garnier/git_repos/spleen"
+   :main "spleen.el"
+   :files ("spleen.el"
+           "spleen-actions.el"
+           "spleen-standalone.el"))
   :demand t
   :config
   (require 'spleen-actions)
@@ -82,8 +83,7 @@ Customized config
   
   (spleen-add-section
    "TOOLS"
-   '(
-     ("s" "Web Search" my/spleen-web-search :on-cancel close)
+   '(("s" "Web Search" my/spleen-web-search :on-cancel close)
      ("w" "Focus Window" my/spleen-focus-window)
      ;; ("o" "Consult Omni" consult-omni-multi)
      ("c" "Calculator" my/spleen-calculator))))

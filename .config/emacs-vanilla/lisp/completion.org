@@ -175,15 +175,6 @@ act on a completion candidate without visiting it first.
          ("C-x C-d" . consult-dir)
          ("C-x C-j" . consult-dir-jump-file)))
 
-(use-package consult-dash
-  :ensure t
-  :config
-  (setq consult-dash-docsets-path (expand-file-name "docsets/" user-emacs-directory))
-  (setq consult-dash-browser-func #'eww)
-  
-  ;; Use setq-default because the author defined it as a buffer-local variable
-  (setq-default consult-dash-docsets '("Python" "TypeScript" "CSS" "Emacs Lisp")))
-
 (use-package dumb-jump
   :ensure t
   :custom

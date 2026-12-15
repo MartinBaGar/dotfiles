@@ -201,7 +201,7 @@
     :endpoint "/v1/chat/completions"
     :stream t
     :key #'gptel-api-key-from-auth-source
-    :request-params '(:tool_choice "auto")
+    ;; :request-params '(:tool_choice "auto")
     :models '("openweight-code"
               "openai/gpt-oss-120b"
               "google/gemma-4-31B-it"
@@ -215,7 +215,7 @@
     :key #'gptel-api-key-from-auth-source
     :models '("deepseek/deepseek-v4.1-flash-1017:floor"
               "z-ai/glm-5.3-flash:floor"
-              "minimax/minimax-m3.1-flash:floor")))  
+              "minimax/minimax-m3.1-flash:floor"))  
 
   (gptel-make-openai "Mistral"
     :host "api.mistral.ai"
