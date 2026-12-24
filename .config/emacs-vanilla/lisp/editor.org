@@ -207,19 +207,168 @@
               "ministral-8b-latest")
     :key #'gptel-api-key-from-auth-source)
 
-  ;; Default model + backend
-  (setopt gptel-backend (gptel-get-backend "Mistral"))
-  (setopt gptel-model 'mistral-small-latest)
-  
+  (gptel-make-openai "OpenRouter"
+    :host "openrouter.ai"
+    :endpoint "/api/v1/chat/completions"
+    :stream t
+    :key #'gptel-api-key-from-auth-source
+    :models '(deepseek/deepseek-v4.1-flash-1214
+              mistralai/mistral-5-flash))
+
+  ;; Keep backend and model matched.
+  (setopt gptel-backend (gptel-get-backend "OpenRouter"))
+  (setopt gptel-model 'mistralai/mistral-5-flash)
+
   (setopt gptel-prompt-prefix-alist
           '((markdown-mode . "*User:*\n")
             (org-mode . "*User:*\n")
             (text-mode . "*User:*\n")))
+
   (setopt gptel-response-prefix-alist
           '((markdown-mode . "/Assistant:/\n")
             (org-mode . "/Assistant:/\n")
             (text-mode . "/Assistant:/\n")))
-  (setopt gptel-default-mode 'org-mode))
+
+  (setopt gptel-default-mode 'org-mode)
+
+  ;; Directory containing this vanilla Emacs configuration.
+  (defconst my/gptel-config-directory
+    (file-name-directory (or user-init-file load-file-name))
+    "Directory containing this vanilla Emacs configuration.")
+
+  (defun my/gptel-path (path)
+    "Expand PATH relative to the Emacs configuration directory.
+
+If PATH begins with ~/ or /, it is treated as an absolute path by
+`expand-file-name'."
+    (expand-file-name path my/gptel-config-directory))
+
+  (defun my/gptel-file (path)
+    "Return one file for use in a context pack."
+    (list (my/gptel-path path)))
+
+  (defun my/gptel-files (&rest paths)
+    "Return several files for use in a context pack."
+    (mapcar #'my/gptel-path paths))
+
+  (defun my/gptel-directory (directory &optional regexp)
+    "Return files recursively under DIRECTORY.
+
+If REGEXP is non-nil, return only files whose names match REGEXP.
+DIRECTORY may be relative to the configuration directory or absolute."
+    (directory-files-recursively
+     (my/gptel-path directory)
+     (or regexp ".")))
+
+  (defun my/gptel-glob (pattern)
+    "Return files matching PATTERN.
+
+PATTERN may be relative to the configuration directory or absolute.
+This matches files in the pattern's directory; it is not recursive."
+    (file-expand-wildcards (my/gptel-path pattern) t))
+
+  (defun my/gptel-pack (name &rest file-groups)
+    "Create a named context pack from FILE-GROUPS.
+
+Each FILE-GROUP is a list returned by `my/gptel-file',
+`my/gptel-files', `my/gptel-directory', or `my/gptel-glob'."
+    (cons name (apply #'append file-groups)))
+
+  ;; ------------------------------------------------------------
+  ;; Define your context packs here.
+  ;; ------------------------------------------------------------
+  ;;
+  ;; Available helpers:
+  ;;
+  ;;   (my/gptel-file "init.el")
+  ;;   (my/gptel-files "init.el" "early-init.el")
+  ;;   (my/gptel-directory "lisp/")
+  ;;   (my/gptel-directory "~/org/" "\\.org\\'")
+  ;;   (my/gptel-glob "~/org/*.org")
+  ;;
+  ;; Paths beginning with ~/ or / are absolute. Other paths are relative
+  ;; to `my/gptel-config-directory'.
+
+  (setq my/gptel-context-packs
+        (list
+         (my/gptel-pack
+          "Emacs config"
+          (my/gptel-files (expand-file-name "early-init.el" user-emacs-directory))
+          (my/gptel-file  (expand-file-name "init.el"       user-emacs-directory))
+          (my/gptel-glob (concat user-emacs-directory "lisp/*.org")))
+
+         ;; All Org files recursively under ~/org/.
+         (my/gptel-pack
+          "Org Roam notes"
+          (my/gptel-directory "~/org/roam" "\\.org\\'"))
+
+         ;; Example: all files recursively under a config subdirectory.
+         ;; (my/gptel-pack
+         ;;  "Emacs Lisp"
+         ;;  (my/gptel-directory "lisp/"))
+
+         ;; Example: non-recursive glob.
+         ;; (my/gptel-pack
+         ;;  "Top-level Org files"
+         ;;  (my/gptel-glob "~/org/*.org"))))
+         ))
+
+  (defun my/gptel--pack-files (pack)
+    "Return readable files from PACK."
+    (seq-filter #'file-readable-p (cdr pack)))
+
+  (defun my/gptel--context-file-active-p (file)
+    "Return non-nil when FILE is currently in gptel's context."
+    (assoc (expand-file-name file) gptel-context))
+
+  (defun my/gptel-toggle-context-pack ()
+    "Toggle a named group of files in gptel's context.
+
+If any file in the selected pack is active, remove all readable files
+from that pack. Otherwise, add all readable files."
+    (interactive)
+    (let* ((name
+            (completing-read
+             "Context pack: "
+             (mapcar #'car my/gptel-context-packs)
+             nil t))
+           (pack (assoc name my/gptel-context-packs))
+           (all-files (cdr pack))
+           (files (my/gptel--pack-files pack))
+           (missing (seq-remove #'file-readable-p all-files))
+           (active (seq-some #'my/gptel--context-file-active-p files)))
+
+      (when missing
+        (message "Missing from pack %s: %s"
+                 name
+                 (mapconcat #'identity missing ", ")))
+
+      (cond
+       (active
+        (dolist (file files)
+          (gptel-context-remove (expand-file-name file)))
+        (message "gptel context pack OFF: %s" name))
+       ((null files)
+        (user-error "Context pack %s has no readable files" name))
+       (t
+        (dolist (file files)
+          (gptel-context-add-file (expand-file-name file)))
+        (message "gptel context pack ON: %s (%d file%s)"
+                 name
+                 (length files)
+                 (if (= (length files) 1) "" "s"))))))
+
+  ;; Add "P Toggle context pack" to gptel's transient menu.
+  (with-eval-after-load 'gptel-transient
+    (transient-append-suffix
+      'gptel-menu
+      #'gptel--infix-context-add-file
+      '("P"
+        "Toggle context pack"
+        my/gptel-toggle-context-pack
+        :transient t))))
+
+(setq-default gptel-context nil)
 
 ;; (use-package gptel-prompts
 ;;   :after (gptel)
@@ -240,6 +389,9 @@
 (use-package gptel-quick
   :ensure (:host github :repo "karthink/gptel-quick")
   :after (gptel)
+  :config
+  (setq gptel-quick-backend (gptel-get-backend "OpenRouter"))
+  (setq gptel-quick-model 'mistralai/mistral-5-flash)
   :custom
   (keymap-set embark-general-map "?" #'gptel-quick))
 
@@ -470,6 +622,9 @@ and #+caption: (short, descriptive)."
   "Scroll up exactly half the current window height."
   (interactive)
   (scroll-down-command (/ (window-body-height) 2)))
+
+(with-eval-after-load 'dired
+  (define-key dired-mode-map (kbd "h") #'dired-up-directory))
   #+end_src
 * Undo-Redo
 #+begin_src emacs-lisp
@@ -736,6 +891,15 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 	        "s" #'gt-switch-translator
 	        "d" #'gt-delete-render-overlays))
 
+  (setq my/ai-map
+	      (define-keymap
+	        :name "AI"
+	        "b" #'gptel-add
+	        "f" #'gptel-add-file
+	        "q" #'gptel-quick
+	        "a" #'gptel
+	        "m" #'gptel-menu))
+
   (setq my/fold-map
 	      (define-keymap
 	        :name "Folding"
@@ -782,6 +946,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 			                    (cons "f" my/file-map)
 			                    (cons "u" my/ui-map)
 			                    (cons "l" my/lookup-map)
+			                    (cons "a" my/ai-map)
 			                    (cons "b" my/buffer-map))
 
   (meow-global-mode 1))
