@@ -15,6 +15,10 @@ output_path = '~/.config/kitty/themes/kitty-colors.conf'
 input_path = '~/.config/matugen/templates/waybar.css'
 output_path = '~/.config/waybar/style.css'
 
+[templates.niri]
+input_path = '~/dotfiles/.config/matugen/templates/niri-colors.kdl'
+output_path = '/home/mabagar/dotfiles/.config/niri/colors.kdl'
+
 [templates.fuzzel]
 input_path = '~/.config/matugen/templates/fuzzel.ini'
 output_path = '~/.config/fuzzel/fuzzel.ini'

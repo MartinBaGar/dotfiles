@@ -74,7 +74,7 @@
 (package! gt)
 
 ;; Modes
-(package! typst-ts-mode :recipe (:host nil :repo "https://git.sr.ht/~meow_king/typst-ts-mode"))
+;; (package! typst-ts-mode :recipe (:host codeberg :repo "meow_king/typst-ts-mode"))
 (package! typst-preview :recipe (:host github :repo "havarddj/typst-preview.el"))
 (package! code-cells :recipe (:host github :repo "astoff/code-cells.el"))
 (package! svelte-ts-mode :recipe (:host github :repo "leafOfTree/svelte-ts-mode"))

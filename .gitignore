@@ -1,10 +1,13 @@
+.pymolrc
+
 !.config
 .config/waybar/style.css
 .config/doom/config.el
 .config/doom/custom.el
 .config/fuzzel/fuzzel.ini
-.config/kitty/themes/kitty-colors.conf
 /.config/kitty/kitty.conf.bak
+.config/kitty/themes/kitty-colors.conf
+
 .config/emacs-vanilla/*
 !.config/emacs-vanilla/config.org
 !.config/emacs-vanilla/init.el

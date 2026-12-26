@@ -13,6 +13,8 @@ window#waybar {
 }
 
 /* ---------- Common Button Styling ---------- */
+#tray,
+#network,
 #bluetooth,
 #mpris,
 #pulseaudio,
@@ -69,4 +71,10 @@ tooltip {
 /* ---------- Language ---------- */
 #language {
     font-size: 15px;
+}
+
+/* the tray container */
+#tray {
+    padding: 0 5px;
+    margin: 5px;
 }

@@ -13,74 +13,133 @@ input {
         xkb {
   	    // layout "fr"
 
-        // For example:
-        // layout "us,ru"
-        // options "grp:win_space_toggle,compose:ralt,ctrl:nocaps"
-
         }
         numlock
     }
+    touchpad {
+        tap
+    }
+
 }
 
 output "HDMI-A-2" {
     scale 1.1
 }
 
+include "colors.kdl"
+
+////////////
+// LAYOUT //
+////////////
 layout {
-    // Set gaps around windows in logical pixels.
     gaps 6
     struts {
         left 6
         right 6
-        top -6
+        top -2
         bottom 0
     }
 
     background-color "transparent"
     center-focused-column "never"
-
+    always-center-single-column
+    
     preset-column-widths {
         proportion 0.33333
         proportion 0.5
         proportion 0.66667
-    }
-
-    focus-ring {
-        off
-        width 4
-        active-color   "#808080"      // Medium gray
-        inactive-color "#505050"      // Dark gray
-    }
-
-    border {
-        off
-
-        width 2
-        inactive-color   "#707070"      // Neutral gray
-        active-color "#d0d0d0"      // Light gray
-        urgent-color   "#cc4444"      // Softer red
-    }
-
-    shadow {
-        softness 30
-        spread 5
-        offset x=0 y=5
-        color "#0007"
+        proportion 0.75
     }
 }
 
+//////////////////
+// WINDOW RULES //
+//////////////////
+window-rule {
+    geometry-corner-radius 8
+    clip-to-geometry true
+    draw-border-with-background false
+}
+
+window-rule {
+    match app-id="org.keepassxc.KeePassXC"
+    open-focused true
+    open-floating true
+}
+
+window-rule {
+    match app-id="at.yrlf.wl_mirror"
+    open-fullscreen true
+}
+
+window-rule {
+    match app-id="btop-float"
+    default-column-width { proportion 0.9; }
+    default-window-height { proportion 0.9; }
+    open-floating true
+    geometry-corner-radius 0
+}
+
+window-rule {
+    match app-id="guitarpro.exe"
+    open-floating false
+    geometry-corner-radius 0
+}
+
+window-rule {
+    match app-id="^spleen$"
+    match title="^spleen$"
+    open-floating true
+    geometry-corner-radius 12
+    clip-to-geometry true
+    draw-border-with-background true
+} 
+
+////////////////
+// WORKSPACES //
+////////////////
+// NAVIGATION
 workspace "navigation" {
     open-on-output "HDMI-A-1"
     }
+    
+window-rule {
+    match title="Brave"
+    match title="Firefox"
+    open-on-workspace "navigation"
+}
+
+// CODE
 workspace "code" {
     open-on-output "HDMI-A-1"
     }
+
+// CHAT
 workspace "chat" {
     open-on-output "HDMI-A-1"
     }
+    
+window-rule {
+    match app-id="org.mozilla.Thunderbird"
+    match app-id="proton-mail"
+    match app-id="Ferdium"
+    open-on-workspace "chat"
+    open-floating false
+}
+
+// LECTURE
 workspace "lecture" {
     open-on-output "HDMI-A-1"
     }
+
+window-rule {
+    match app-id="Zotero"
+    match app-id="com.github.th_ch.youtube_music"
+    open-maximized true
+    open-on-workspace "lecture"
+}
+
+// Visualisation
 workspace "visualisation" {
     open-on-output "HDMI-A-1"
     layout {
@@ -98,6 +157,7 @@ workspace "visualisation" {
     }
     }
 
+
 overview {
     workspace-shadow {
         off
@@ -108,7 +168,12 @@ animations {
     off
 }
 
+/////////////////////
+// SYSTEM BEHAVIOR //
+/////////////////////
 spawn-at-startup "bash" "-c" "wl-paste --watch cliphist store &"
+spawn-at-startup "syncthingtray" "--wait"
+spawn-sh-at-startup "sleep 3; sane-break"
 spawn-at-startup "waybar"
 spawn-at-startup "kanshi"
 environment {
@@ -127,129 +192,9 @@ hotkey-overlay {
 prefer-no-csd
 screenshot-path "~/Pictures/Screenshots/Screenshot from %Y-%m-%d %H-%M-%S.png"
 
-window-rule {
-    match app-id=r#"^pavucontrol$"#
-    match app-id=r#"^nm-connection-editor$"#
-    default-column-width { proportion 0.5; }
-    open-floating false
-}
-window-rule {
-    match app-id=r#"^galculator$"#
-    match app-id=r#"^blueman-manager$"#
-    match app-id=r#"^steam$"#
-    match app-id=r#"^xdg-desktop-portal$"#
-    open-floating false
-}
-window-rule {
-    match app-id="kitty"
-    draw-border-with-background false
-}
-
-window-rule {
-    match is-active=false
-    opacity 0.8
-}
-
-window-rule {
-    geometry-corner-radius 8
-    clip-to-geometry true
-    draw-border-with-background true
-}
-
-window-rule {
-    match app-id="Rocket.Chat"
-    match title="Discord*"
-    match title="KeePassXC"
-    open-on-workspace "chat"
-}
-
-window-rule {
-    match app-id=r#"^org\.keepassxc\.KeePassXC$"# title="^Unlock Database - KeePassXC$"
-    open-focused true
-}
-
-window-rule {
-    match app-id="thunderbird_thunderbird"
-    open-on-workspace "chat"
-}
-
-window-rule {
-    match title="Brave"
-    open-on-workspace "navigation"
-}
-
-window-rule {
-    match app-id="com.gabm.satty"
-    match title="satty"
-    open-floating true
-}
-
-window-rule {
-    match app-id="at.yrlf.wl_mirror"
-    open-fullscreen true
-}
-
-window-rule {
-    match app-id="Zotero"
-    match app-id="com.github.th_ch.youtube_music"
-    open-maximized true
-    open-on-workspace "lecture"
-}
-
-window-rule {
-    match app-id="btop-float"
-    default-column-width { proportion 0.9; }
-    default-window-height { proportion 0.9; }
-    open-floating true
-    geometry-corner-radius 0
-}
-
-window-rule {
-    match title="Age of empires"
-}
-
-window-rule {
-    match app-id="org.pymol.PyMOL" title="PyMOL"
-    default-column-width { proportion 0.7; }
-    default-column-display "normal"
-    open-on-workspace "Visualisation"
-    geometry-corner-radius 0
-}
-
-window-rule {
-    match app-id="org.pymol.PyMOL" title="External GUI"
-    default-column-width { proportion 0.3; }
-    open-floating false
-    open-on-workspace "Visualisation"
-    geometry-corner-radius 0
-}
-
-window-rule {
-    match app-id="guitarpro.exe"
-    open-floating false
-    geometry-corner-radius 0
-}
-
-window-rule {
-    match app-id="^spleen$"
-    match title="^spleen$"
-    open-floating true
-    geometry-corner-radius 12
-    clip-to-geometry true
-    
-    // background-effect {
-        // off
-        // blur true
-        // noise 0.05
-        // saturation 3
-    // }
-        focus-ring {
-        on
-        width 4
-        active-color "#000000"
-    }
-}
-
+//////////////
+// BINDINGS //
+//////////////
 binds {
     // === System & Overview ===
     Mod+D { spawn "niri" "msg" "action" "toggle-overview"; }
@@ -262,7 +207,6 @@ binds {
        spawn "emacs" "--name" "spleen" "--title" "spleen" "--init-directory" "~/.config/emacs-vanilla/var/spleen-standalone";
     }
     Mod+Alt+Space { spawn-sh "~/scripts/bash/niri-window-switcher.sh"; }
-    Mod+Alt+O { spawn-sh "~/scripts/bash/fuzzel-file-actions.sh"; }
     Mod+Alt+V { spawn-sh "~/scripts/bash/fuzzel-clipboard.sh"; }
     Mod+Alt+P { spawn-sh "~/scripts/bash/fuzzel-powermenu.sh"; }
     Mod+Alt+S { spawn-sh "~/scripts/bash/fuzzel-kanshi-profiles.sh"; }
@@ -273,8 +217,6 @@ binds {
     Mod+Alt+D { spawn "~/.local/bin/waypaper" "--random"; }
 
     Mod+E {spawn-sh "emacs --init-directory ~/.config/emacs-vanilla/";}
-    Mod+N { spawn-sh " emacsclient --alternate-editor= --reuse-frame -n --socket-name=utils -e '(toggle-named-frame \"Doom Notes\")' "; }
-    Mod+M { spawn-sh "~/scripts/bash/mails.sh"; }
 
     // === Security ===
      Mod+Alt+L hotkey-overlay-title="Lock Screen" {
@@ -433,14 +375,4 @@ binds {
 
     XF86MonBrightnessUp allow-when-locked=true { spawn "brightnessctl" "s" "+5%"; }
     XF86MonBrightnessDown allow-when-locked=true { spawn "brightnessctl" "s" "5%-"; }
-}
-
-layer-rule {
-    // match namespace="^launcher$"
-    // match namespace="^fuzzel$"
-
-    // background-effect {
-        // blur true
-    // }
-    geometry-corner-radius 20
 }

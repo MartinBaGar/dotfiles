@@ -8,16 +8,41 @@
     "niri/language"
   ],
   "modules-center": [
-    "clock"
+    "clock",
   ],
   "modules-right": [
+    "tray",
+    "custom/notification",
+    "network",
     "bluetooth",
     "mpris",
     "pulseaudio",
-    "custom/notification",
     "battery",
   ],
   // Widgets config
+  "tray": {
+	    "icon-size": 18,
+   	  "spacing": 8,
+  "ignore-list": ["blueman", "break"] 
+  },
+  "network": {
+  "format-wifi": " ",
+  "format-ethernet": "    {ipaddr}",
+  "format-disconnected": "    Déconnecté",
+  "format-disabled": "    Désactivé",
+  "tooltip-format": "{ifname} via {gwaddr}",
+  "tooltip-format-wifi": "{essid} ({signalStrength}%)\nIP : {ipaddr}/{cidr}\nFreq : {frequency} MHz",
+  "on-click": "nm-sidebar --toggle",
+  "on-click-right": "kitty -e nmtui"
+},
+  "custom/sane-break": {
+    "exec": "sane-break status | jq -cr '{text: (if .mode == \"paused\" then \"⏸ Paused\" elif .mode == \"meeting\" then \"📅 \\(.meeting.remainingSeconds / 60 | ceil)m\" elif .mode == \"focus\" then \"🎯 \\(.nextBreakSeconds / 60 | ceil)m\" else \"☕ \\(.nextBreakSeconds / 60 | ceil)m\" end), tooltip: \"Mode: \\(.mode)\\nNext break: \\(.nextBreakType) in \\(.nextBreakSeconds)s\", class: .mode}'",
+    "return-type": "json",
+  "interval": 5,
+  "on-click": "sane-break break-now",
+  "on-click-right": "sane-break pause",
+  "on-click-middle": "sane-break resume"
+},
   "niri/workspaces": {
     "format": "{name}",
   },
@@ -26,10 +51,17 @@
         "on-click": "bash /home/bari-garnier/scripts/bash/niri_switch_layout.sh"
     },
 	"battery": {
+  "interval": 30,
         	"states": {
             		"warning": 30,
             		"critical": 15
         	},
+          	"events": {
+		        "on-discharging-warning": "notify-send -u normal 'Low Battery'",
+		        "on-discharging-critical": "notify-send -u critical 'Very Low Battery'",
+		        "on-discharging": "notify-send -u normal 'Power Switch' Discharging",
+		        "on-charging": "notify-send -u normal 'Power Switch' Charging'"
+            },
         	"format": "{icon} {capacity}%",
         	"format-charging": " {capacity}%",
         	"format-alt": "{time} {icon}",

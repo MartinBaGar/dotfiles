@@ -1,0 +1,28 @@
+layout {
+    focus-ring {
+        on
+        width 1
+        active-color "{{colors.on_background.default.hex}}"
+        inactive-color "{{colors.outline_variant.default.hex}}"
+        urgent-color "{{colors.error.default.hex}}"
+    }
+    // Optional: uncomment if you want a border on all windows (not just the focused ring)
+    // border {
+    //     on
+    //     width 2
+    //     active-color "{{colors.on_background.default.hex}}"
+    //     inactive-color "{{colors.outline_variant.default.hex}}"
+    //     urgent-color "{{colors.error.default.hex}}"
+    // }
+}
+
+// Optional: keep your spleen launcher border synced too
+window-rule {
+    match app-id="^spleen$"
+    match title="^spleen$"
+    focus-ring {
+        on
+        width 4
+        active-color "{{colors.on_background.default.hex}}"
+    }
+}
