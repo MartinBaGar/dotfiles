@@ -874,7 +874,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
           "B" #'tabspaces-switch-buffer-and-tab
           "i" #'ibuffer
           "c" #'clone-indirect-buffer
-          "k" #'my/kill-or-detach-buffer
+          "k" #'kill-current-buffer
           "d" #'my/kill-or-detach-buffer
           "x" #'tabspaces-remove-current-buffer
           "n" #'next-buffer
