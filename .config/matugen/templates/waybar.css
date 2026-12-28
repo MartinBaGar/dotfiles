@@ -1,60 +1,46 @@
 /* ---------- Global ---------- */
-* {
-  margin: 2px 2px 2px 2px;
-  font-size: 13px;
-  min-height: 0;
-}
-
-#window,
-#workspaces button,
 window#waybar {
   background: alpha({{ colors.background.default.hex }}, 0.0);
   color: {{ colors.on_background.default.hex }};
 }
 
-/* ---------- Common Button Styling ---------- */
+/* ---------- Common Widget Styling ---------- */
 #tray,
-#network,
-#bluetooth,
-#mpris,
-#pulseaudio,
-#custom-notification,
-#battery,
 #language,
-#window,
 #clock,
+#system,
+#mpris,
 #workspaces button {
-  margin: 1px 2px;
+  margin: 0 2px;
   padding: 4px 12px;
-  border: 1px solid;
+  border: 1px solid {{ colors.outline.default.hex }};
   border-radius: 4px;
+  color: {{ colors.on_surface.default.hex }};
   font-weight: 600;
   background: alpha({{ colors.background.default.hex }}, 0.9);
 }
 
-/* ---------- Workspaces ---------- */
 #workspaces button.active {
   background-color: {{ colors.on_background.default.hex }};
   color: {{ colors.background.default.hex }};
   border: 0;
 }
-
-#workspaces button.empty {
-  border: 0;
-}
-
-/* ---------- Window Title ---------- */
-#window {
-  font-weight: 400;
-}
-
 /* ---------- Clock ---------- */
 #clock {
   font-weight: 800;
   letter-spacing: 1px;
   font-size: 25px;
-    padding: 0px 12px;
-  background: alpha({{ colors.background.default.hex }}, 0.9);
+  padding: 0 12px;
+}
+
+/* ---------- Bluetooth ---------- */
+#bluetooth.off {
+  color: {{ colors.on_surface_variant.default.hex }};
+}
+
+#bluetooth.on,
+#bluetooth.connected {
+  color: {{ colors.primary.default.hex }};
 }
 
 /* ---------- Media Player ---------- */
@@ -68,13 +54,80 @@ tooltip {
   padding: 10px;
 }
 
-/* ---------- Language ---------- */
-#language {
-    font-size: 15px;
+/* ---------- Tray ---------- */
+#tray {
+  padding: 0 4px;
+  margin: 0 2px 10px;
 }
 
-/* the tray container */
-#tray {
-    padding: 0 5px;
-    margin: 5px;
+/* ---------- Network ---------- */
+#network {
+  color: {{ colors.primary.default.hex }};
+}
+
+#network.good {
+  color: {{ colors.primary.default.hex }};
+}
+
+#network.medium {
+  color: {{ colors.tertiary.default.hex }};
+}
+
+#network.low {
+  color: {{ colors.secondary.default.hex }};
+}
+
+#network.critical {
+  color: {{ colors.error.default.hex }};
+}
+
+/* ---------- Battery ---------- */
+#battery {
+  color: {{ colors.primary.default.hex }};
+}
+
+#battery.good {
+  color: {{ colors.primary.default.hex }};
+}
+
+#battery.medium {
+  color: {{ colors.tertiary.default.hex }};
+}
+
+#battery.low {
+  color: {{ colors.secondary.default.hex }};
+}
+
+#battery.warning {
+  color: {{ colors.error_container.default.hex }};
+}
+
+#battery.critical {
+  color: {{ colors.error.default.hex }};
+}
+
+#battery,
+#battery.good,
+#battery.medium,
+#battery.low,
+#battery.warning,
+#battery.critical {
+  border-color: {{ colors.outline.default.hex }};
+}
+
+/* ---------- System Modules ---------- */
+#bluetooth,
+#network,
+#pulseaudio,
+#custom-notification,
+#battery {
+  padding: 0 6px;
+}
+
+#system {
+  padding: 0 6px;
+}
+
+#custom-notification.notification {
+  background-color: alpha({{ colors.error.default.hex }}, 0.67);
 }

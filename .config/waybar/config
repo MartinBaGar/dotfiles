@@ -1,6 +1,10 @@
 {
   // Layout
   "layer": "top",
+  "margin-top": 6,
+  "margin-left": 6,
+  "margin-bottom": 4,
+  "margin-right": 6,
   "position": "top",
   "reload_style_on_change": true,
   "modules-left": [
@@ -11,133 +15,145 @@
     "clock",
   ],
   "modules-right": [
-    "tray",
-    "custom/notification",
-    "network",
-    "bluetooth",
     "mpris",
-    "pulseaudio",
-    "battery",
+    "tray",
+    "group/system"
   ],
+  "group/system": {
+    "orientation": "horizontal",
+		"modules": [
+			"bluetooth",
+			"network",
+			"pulseaudio",
+      "custom/notification",
+      "battery"
+		]
+	},
+
   // Widgets config
   "tray": {
-	    "icon-size": 18,
-   	  "spacing": 8,
-  "ignore-list": ["blueman", "break"] 
+	  "icon-size": 18,
+   	"spacing": 8,
+    "ignore-list": ["blueman"] 
   },
   "network": {
-  "format-wifi": " ",
-  "format-ethernet": "    {ipaddr}",
-  "format-disconnected": "    Déconnecté",
-  "format-disabled": "    Désactivé",
-  "tooltip-format": "{ifname} via {gwaddr}",
-  "tooltip-format-wifi": "{essid} ({signalStrength}%)\nIP : {ipaddr}/{cidr}\nFreq : {frequency} MHz",
-  "on-click": "nm-sidebar --toggle",
-  "on-click-right": "kitty -e nmtui"
-},
-  "custom/sane-break": {
-    "exec": "sane-break status | jq -cr '{text: (if .mode == \"paused\" then \"⏸ Paused\" elif .mode == \"meeting\" then \"📅 \\(.meeting.remainingSeconds / 60 | ceil)m\" elif .mode == \"focus\" then \"🎯 \\(.nextBreakSeconds / 60 | ceil)m\" else \"☕ \\(.nextBreakSeconds / 60 | ceil)m\" end), tooltip: \"Mode: \\(.mode)\\nNext break: \\(.nextBreakType) in \\(.nextBreakSeconds)s\", class: .mode}'",
-    "return-type": "json",
-  "interval": 5,
-  "on-click": "sane-break break-now",
-  "on-click-right": "sane-break pause",
-  "on-click-middle": "sane-break resume"
-},
+    "states": {
+      "good": 75,
+      "medium": 50,
+      "low": 25,
+      "critical": 10
+    },
+
+    "format-wifi": "{icon}",
+    "format-ethernet": "    {ipaddr}",
+    "format-linked": "{icon}",
+    "format-disconnected": "󰤯 ",
+    "format-disabled": "󰤮 ",
+    "tooltip-format": "{ifname} via {gwaddr}",
+    "tooltip-format-wifi": "{essid} ({signalStrength}%)\nIP : {ipaddr}/{cidr}\nFreq : {frequency} MHz",
+    "on-click": "nm-sidebar --toggle",
+    "format-icons": ["󰤟", "󰤢", "󰤥", "󰤨"]
+  },
   "niri/workspaces": {
     "format": "{name}",
+    "hide-empty": true,
   },
-    "niri/language": {
-        "format": "    {short}",
-        "on-click": "bash /home/bari-garnier/scripts/bash/niri_switch_layout.sh"
-    },
+  "niri/language": {
+    "format": "  {short}",
+    "on-click": "bash /home/bari-garnier/scripts/bash/niri_switch_layout.sh"
+  },
 	"battery": {
-  "interval": 30,
-        	"states": {
-            		"warning": 30,
-            		"critical": 15
-        	},
-          	"events": {
-		        "on-discharging-warning": "notify-send -u normal 'Low Battery'",
-		        "on-discharging-critical": "notify-send -u critical 'Very Low Battery'",
-		        "on-discharging": "notify-send -u normal 'Power Switch' Discharging",
-		        "on-charging": "notify-send -u normal 'Power Switch' Charging'"
-            },
-        	"format": "{icon} {capacity}%",
-        	"format-charging": " {capacity}%",
-        	"format-alt": "{time} {icon}",
-            "format-full": "  100%",
-            "format-icons": ["  ", "  ", "  ", "  ", "  "] 
-	},
-    "custom/notification": {
-        "tooltip": true,
-        "format": "<span size='16pt'>{icon}</span>",
-        "format-icons": {
-        "notification": "󱅫",
-        "none": "󰂜",
-        "dnd-notification": "󰂠",
-        "dnd-none": "󰪓",
-        "inhibited-notification": "󰂛",
-        "inhibited-none": "󰪑",
-        "dnd-inhibited-notification": "󰂛",
-        "dnd-inhibited-none": "󰪑"
-        },
-        "return-type": "json",
-        "exec-if": "which swaync-client",
-        "exec": "swaync-client -swb",
-        "on-click": "swaync-client -t -sw",
-        "on-click-right": "swaync-client -d -sw",
-        "escape": true
-  },
-    "mpris": {
-        "artist-len": 20,
-        "title-len": 40,
-        "format": "{player_icon} {artist} - {title}",
-        "format-paused": "{status_icon} {artist} - {title}",
-        "player-icons": {
-            "default": "▶ ",
-        },
-        "status-icons": {
-            "paused": "⏸ "
-        },
+    "interval": 30,
+    "states": {
+      "good": 80,
+      "medium": 60,
+      "low": 45,
+      "warning": 30,
+      "critical": 15
     },
-    "clock": {
-        "format": "{:%H:%M}",
-        "format-alt": "{:%Y-%m-%d}",
-        "tooltip-format": "<tt><small>{calendar}</small></tt>",
-        "calendar": {
-        "mode": "year",
-        "mode-mon-col": 3,
-        "weeks-pos": "right",
-        "on-scroll": 1,
-        "format": {
-            "months": "<span color='#ffead3'><b>{}</b></span>",
-            "days": "<span color='#ecc6d9'><b>{}</b></span>",
-            "weeks": "<span color='#99ffdd'><b>W{}</b></span>",
-            "weekdays": "<span color='#ffcc66'><b>{}</b></span>",
-            "today": "<span color='#ff6699'><b><u>{}</u></b></span>"
-        }
-        }
+    "events": {
+		  "on-discharging-warning": "notify-send -u normal 'Low Battery'",
+		  "on-discharging-critical": "notify-send -u critical 'Very Low Battery'",
+		  "on-discharging": "notify-send -u normal 'Power Switch' Discharging",
+		  "on-charging": "notify-send -u normal 'Power Switch' Charging'"
     },
-    "bluetooth": {
-        // "controller": "controller1", // specify the alias of the controller if there are more than 1 on the system
-        "format": " {status}",
-        "format-disabled": "", // an empty format will hide the module
-        "format-connected": " {num_connections} connected",
-        "on-click": "blueman-manager",
-        "tooltip-format": "{controller_alias}\t{controller_address}",
-        "tooltip-format-connected": "{controller_alias}\t{controller_address}\n\n{device_enumerate}",
-        "tooltip-format-enumerate-connected": "{device_alias}\t{device_address}"
-    },
-    "pulseaudio": {
-        "format": "{volume}% {icon}",
-        "format-muted": "x",
-        "format-icons": {
-            "headphone": "",
-            "headset": "",
-            "default": ["", "", ""]
-        },
-        "scroll-step": 1,
-        "on-click": "pavucontrol",
-        "ignored-sinks": ["Easy Effects Sink"]
+    "format": "{icon}",
+    "format-icons": {
+      "default": ["", "", "", "", ""],
+      "charging": [" 󰉁", " 󱐋", " 󱐋", " 󱐋", " 󱐋"]
     }
+	},
+  "custom/notification": {
+    "tooltip": true,
+    // "format": "<span size='16pt'>{icon}</span>",
+    "format": "{icon}",
+    "format-icons": {
+      "notification": "󱅫",
+      "none": "󰂜",
+      "dnd-notification": "󰂠",
+      "dnd-none": "󰪓",
+      "inhibited-notification": "󰂛",
+      "inhibited-none": "󰪑",
+      "dnd-inhibited-notification": "󰂛",
+      "dnd-inhibited-none": "󰪑"
+    },
+    "return-type": "json",
+    "exec-if": "which swaync-client",
+    "exec": "swaync-client -swb",
+    "on-click": "swaync-client -t -sw",
+    "on-click-right": "swaync-client -d -sw",
+    "escape": true
+  },
+  "mpris": {
+    "artist-len": 20,
+    "title-len": 20,
+    "format": "{player_icon} {artist} - {title}",
+    "format-paused": "{status_icon} {artist} - {title}",
+    "player-icons": {
+      "default": "▶ ",
+    },
+    "status-icons": {
+      "paused": "⏸ "
+    },
+  },
+  "clock": {
+    "format": "{:%H:%M}",
+    "format-alt": "{:%Y-%m-%d}",
+    "tooltip-format": "<tt><small>{calendar}</small></tt>",
+    "calendar": {
+      "mode": "year",
+      "mode-mon-col": 3,
+      "weeks-pos": "right",
+      "on-scroll": 1,
+      "format": {
+        "months": "<span color='#ffead3'><b>{}</b></span>",
+        "days": "<span color='#ecc6d9'><b>{}</b></span>",
+        "weeks": "<span color='#99ffdd'><b>W{}</b></span>",
+        "weekdays": "<span color='#ffcc66'><b>{}</b></span>",
+        "today": "<span color='#ff6699'><b><u>{}</u></b></span>"
+      }
+    }
+  },
+  "bluetooth": {
+    "format": "",
+    "format-disabled": "",
+    "format-connected": "<span size='7pt' rise='-3pt'>{num_connections}</span>",
+    // "format-connected": "<sup>{num_connections}</sup>",
+    "on-click": "blueman-manager",
+    "tooltip-format": "{controller_alias}\t{controller_address}",
+    "tooltip-format-connected": "{controller_alias}\t{controller_address}\n\n{device_enumerate}",
+    "tooltip-format-enumerate-connected": "{device_alias}\t{device_address}"
+  },
+  "pulseaudio": {
+    "format": "{icon}",
+    "format-muted": "",
+    "format-icons": {
+      "headphone": "",
+      "headset": "",
+      "default": ["", "", "", ""]
+    },
+    "scroll-step": 1,
+    "on-click": "pavucontrol",
+    "ignored-sinks": ["Easy Effects Sink"]
+  }
 }
