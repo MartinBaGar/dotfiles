@@ -37,7 +37,7 @@ profile TV {
 }
 
 profile undocked {
-    output $laptop enable scale 1.2 position 0,0
+    output $laptop enable scale 1.1 position 0,0
 }
 
 profile gaming {

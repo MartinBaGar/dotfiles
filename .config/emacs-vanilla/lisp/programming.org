@@ -231,3 +231,7 @@ Babel blocks work identically whether running locally or over SSH."
     (add-to-list 'eglot-server-programs
                  '(svelte-ts-mode . ("svelteserver" "--stdio")))))
 #+end_src
+* Kdl
+#+begin_src emacs-lisp
+(use-package kdl-mode)
+#+end_src
