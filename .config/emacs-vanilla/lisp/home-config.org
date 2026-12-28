@@ -21,20 +21,10 @@
 (defconst my/molstar-url
   "https://molstar.org/struct-viewer/beta/")
 
-(defun my/molstar-external ()
-  "Open Mol* in the external browser."
+(defun my/find-in-remotes ()
+  "Prompt for a file starting in a specific directory."
   (interactive)
-  (browse-url-default-browser my/molstar-url))
-
-(defun my/molstar ()
-  "Open Mol* inside Emacs when XWidget WebKit is available."
-  (interactive)
-  (if (and (display-graphic-p)
-           (featurep 'xwidget-internal)
-           (require 'xwidget nil t)
-           (fboundp 'xwidget-webkit-browse-url))
-      (xwidget-webkit-browse-url my/molstar-url t)
-    (my/molstar-external)))
+  (find-file (read-file-name "Find remote: " "/ssh:")))
 
 (defun my/switch-to-any-buffer ()
   "Focus a visible window here, or visit any live buffer."
@@ -78,16 +68,12 @@
         (spleen-sections
          '((("FILES"
              ("f" "Find file"      find-file)
-             ("r" "Recent files"   recentf-open-files)
-             ("d" "Browse home"    my/home-browse)
+             ("r" "Recent files"   consult-recent-file)
              ("p" "Open project"   project-switch-project)
              ("c" "Configuration"  my/home-config))
             ("WORKSPACE"
-             ("b" "Local buffers"  my/home-workspace-buffers)
-             ("B" "All buffers"    my/switch-to-any-buffer)
-             ("a" "Agenda"         org-agenda)
-             ("m" "Mol* · WebKit"  my/molstar)
-             ("M" "Mol* · browser" my/molstar-external))))))
+             ("n" "Roam notes"    org-roam-node-find)
+             ("t" "Remotes"    my/find-in-remotes))))))
     (spleen-buffer refresh)))
 
 (defun my/home (&optional refresh)

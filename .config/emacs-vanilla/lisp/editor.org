@@ -874,6 +874,8 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
           "B" #'my/consult-buffer-all-tabs
           "i" #'ibuffer
           "c" #'clone-indirect-buffer
+          "n" #'next-buffer
+          "p" #'previous-buffer
           "k" #'kill-current-buffer
           "d" #'my/tab-detach-buffer
           "s" #'scratch-buffer

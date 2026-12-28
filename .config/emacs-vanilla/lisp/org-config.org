@@ -30,6 +30,7 @@
   (org-ellipsis "…")
   (org-src-content-indentation 0)
   (org-fontify-quote-and-verse-blocks t)
+  (org-image-max-width 0.5)
   :init
   (defface my/org-src-block
     '((t (:inherit org-block)))
