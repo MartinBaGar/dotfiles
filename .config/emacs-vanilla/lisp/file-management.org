@@ -108,9 +108,9 @@
   (tab-bar-history-mode 1))
 #+end_src
 
-** Projects and membership
+** Projects
 
-=p= on Home uses ordinary project switching in this tab. The separate Tabspaces project command can still use its own shared =*scratch*=; it overrides the normal tab choice internally. No private function is patched to change that.
+=p= on Home uses ordinary project switching in this tab.
 
 #+begin_src emacs-lisp
 (setopt project-vc-extra-root-markers
@@ -118,22 +118,85 @@
         project-switch-commands
         '((project-find-file "Find file") (project-dired "Dired")
           (project-vc-dir "VC-Dir") (project-eshell "Eshell")))
+#+end_src
 
-(use-package tabspaces
-  :ensure t
-  :demand t
-  :custom
-  (tabspaces-use-filtered-buffers-as-default t)
-  (tabspaces-remove-to-default nil)
-  (tabspaces-include-buffers nil)
-  (tabspaces-project-fallback-to-tab nil)
-  (tabspaces-project-switch-opens-workspace nil)
-  (tabspaces-initialize-project-with-todo nil)
-  (tabspaces-session nil)
-  (tabspaces-session-auto-restore nil)
-  :config
-  (tabspaces-mode 1)
-  :bind ("C-c k" . tabspaces-remove-current-buffer))
+** Tab-local buffer membership
+
+`tab-bar' already keeps each tab's buffers in the frame parameters
+`buffer-list' / `buried-buffer-list' and snapshots them on tab switch.  Two
+gaps remain: a new tab inherits the previous tab's list, and
+`next-buffer' / `previous-buffer' walk the global list.  The predicate and
+hook below fix both.  Intra-tab `consult-buffer' then only needs consult's
+own `consult--frame-buffer-list'.
+
+#+begin_src emacs-lisp
+(defun my/tab-buffer-p (buffer)
+  "Non-nil when BUFFER belongs to the current tab.
+Used as the frame's `buffer-predicate', so `next-buffer' and
+`switch-to-prev-buffer' stay inside the tab."
+  (and (buffer-live-p buffer)
+       (or (memq buffer (frame-parameter nil 'buffer-list))
+           (memq buffer (frame-parameter nil 'buried-buffer-list))
+           (get-buffer-window buffer))))
+
+(add-hook 'after-make-frame-functions
+          (lambda (frame)
+            (set-frame-parameter frame 'buffer-predicate #'my/tab-buffer-p)))
+(dolist (frame (frame-list))
+  (set-frame-parameter frame 'buffer-predicate #'my/tab-buffer-p))
+
+(add-hook 'tab-bar-tab-post-open-functions
+          (lambda (_tab)
+            ;; A new tab would otherwise inherit the previous tab's buffers.
+            ;; Skip clones (C-x t n) and the lazily created first tab.
+            (when (and (> (length (tab-bar-tabs)) 1)
+                       (not (eq tab-bar-new-tab-choice 'clone)))
+              (set-frame-parameter nil 'buffer-list
+                                   (mapcar #'window-buffer
+                                           (window-list nil 'nomini)))
+              (set-frame-parameter nil 'buried-buffer-list nil))))
+
+(defun my/tab-detach-buffer ()
+  "Remove the current buffer from this tab, leaving the buffer alive."
+  (interactive)
+  (let ((buffer (current-buffer)))
+    (set-frame-parameter nil 'buffer-list
+                         (delq buffer (frame-parameter nil 'buffer-list)))
+    (set-frame-parameter nil 'buried-buffer-list
+                         (delq buffer (frame-parameter nil 'buried-buffer-list)))
+    (unless (one-window-p t)
+      (delete-window))
+    (when (eq (window-buffer) buffer)
+      (switch-to-buffer (other-buffer buffer)))))
+#+end_src
+
+** Switching buffers across tabs
+
+=SPC b b= runs plain `consult-buffer', limited to the current tab by
+`consult-buffer-list-function' (see `completion.el').  =SPC b B= runs the
+same command over every buffer; select a buffer that lives in another tab
+and Emacs first switches to that tab.  That is all =consult-buffer-other-tab=
+does, except it opens a new tab instead of finding the existing one.
+
+#+begin_src emacs-lisp
+(defun my/switch-buffer-any-tab (buffer &optional _norecord)
+  "Switch to BUFFER, first selecting the tab that owns it."
+  (let* ((buf (get-buffer buffer))
+         (i (or (alist-get 'index (tab-bar-get-buffer-tab buf t))
+                (cl-loop for tab in (tab-bar-tabs) for i from 0
+                         when (or (memq buf (alist-get 'wc-bl tab))
+                                  (memq buf (alist-get 'wc-bbl tab)))
+                         return i))))
+    (when i (tab-bar-select-tab (1+ i)))
+    (let ((win (get-buffer-window buf)))
+      (if win (select-window win) (switch-to-buffer buf)))))
+
+(defun my/consult-buffer-all-tabs ()
+  "Pick a buffer from every tab; selection jumps to the buffer's tab."
+  (interactive)
+  (let ((consult-buffer-list-function #'buffer-list)
+        (consult--buffer-display #'my/switch-buffer-any-tab))
+    (consult-buffer)))
 #+end_src
 
 ** Tabi · presentation only

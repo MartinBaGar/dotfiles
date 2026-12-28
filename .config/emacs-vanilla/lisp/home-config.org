@@ -61,12 +61,9 @@
   (dired user-emacs-directory))
 
 (defun my/home-workspace-buffers ()
-  "Switch to a buffer in the current workspace."
+  "Switch to a buffer in the current tab."
   (interactive)
-  (call-interactively
-   (if (bound-and-true-p tabspaces-mode)
-       #'tabspaces-switch-to-buffer
-     #'switch-to-buffer)))
+  (consult-buffer))
 
 (defun my/home-buffer (&optional refresh)
   "Return the shared Home buffer using a personal Spleen profile."

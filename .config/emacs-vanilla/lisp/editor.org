@@ -856,29 +856,26 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
           "n"   #'tab-new
           "N"   #'my/tab-new-rightmost
           "r"   #'tab-rename
-          "R"   #'my/tab-restore
           "u"   (lambda () (interactive) (tab-rename ""))
-          "x"   #'tabspaces-close-workspace
           "d"   #'tab-close
           "z"   #'tab-undo
           "h"   #'tab-previous
           "l"   #'tab-next
           "H"   (lambda () (interactive) (tab-move -1))
           "L"   (lambda () (interactive) (tab-move 1))))
-  
+
   ;; Buffer management submap -- SPC b ...
+  ;; `consult-buffer' shows the current tab; `my/consult-buffer-all-tabs'
+  ;; also offers other tabs and buffers that belong to no tab.
   (setq my/buffer-map
         (define-keymap
           :name "Buffers"
           "b" #'consult-buffer
-          "B" #'tabspaces-switch-buffer-and-tab
+          "B" #'my/consult-buffer-all-tabs
           "i" #'ibuffer
           "c" #'clone-indirect-buffer
           "k" #'kill-current-buffer
-          "d" #'my/kill-or-detach-buffer
-          "x" #'tabspaces-remove-current-buffer
-          "n" #'next-buffer
-          "p" #'previous-buffer
+          "d" #'my/tab-detach-buffer
           "s" #'scratch-buffer
           "r" #'revert-buffer
           "S" #'save-some-buffers))
