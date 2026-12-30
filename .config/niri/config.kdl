@@ -10,10 +10,9 @@ gestures {
 
 input {
   keyboard {
-    xkb {
-      // layout "fr"
-
-    }
+    // xkb {
+    //   layout "fr"
+    // }
     numlock
   }
   touchpad {
@@ -44,9 +43,9 @@ layout {
   always-center-single-column
   
   preset-column-widths {
-    proportion 0.33333
+    proportion 0.25
+    proportion 0.33
     proportion 0.5
-    proportion 0.66667
     proportion 0.75
   }
 }
@@ -59,6 +58,11 @@ window-rule {
   clip-to-geometry true
   draw-border-with-background false
   open-floating true
+  opacity 0.90
+  
+  background-effect {
+    blur true
+  }
 }
 
 window-rule {
@@ -103,9 +107,12 @@ workspace "Browse" {
 }
     
 window-rule {
-  match title="Brave"
-  match title="Firefox"
-  open-on-workspace "navigation"
+  match app-id=r#"firefox$"#
+  match app-id="brave-browser"
+
+  open-floating false
+  open-on-workspace "Browse"
+  default-column-width { proportion 0.8; }
 }
 
 // CODE
@@ -115,7 +122,6 @@ workspace "Ops" {
     
 window-rule {
   match app-id="emacs"
-  // opacity 0.95
   open-on-workspace "Ops"
   open-floating false
 }
