@@ -17,3 +17,4 @@
 /.config/emacs-vanilla/lisp/*.el
 !.config/emacs-vanilla/templates
 .config/niri/colors.kdl
+/.config/emacs-vanilla/themes/adaptive-theme.el

@@ -1,8 +1,8 @@
 layout {
     focus-ring {
         on
-        width 1
-        active-color "{{colors.on_background.default.hex}}"
+        width 3
+        active-color "{{colors.primary.default.hex}}"
         inactive-color "{{colors.outline_variant.default.hex}}"
         urgent-color "{{colors.error.default.hex}}"
     }
@@ -23,6 +23,7 @@ window-rule {
     focus-ring {
         on
         width 4
-        active-color "{{colors.on_background.default.hex}}"
+        // active-color "{{colors.on_background.default.hex}}"
+        active-color "{{colors.primary.default.hex}}"
     }
 }

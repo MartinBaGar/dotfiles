@@ -19,6 +19,11 @@ output_path = '~/.config/waybar/style.css'
 input_path = '~/dotfiles/.config/matugen/templates/niri-colors.kdl'
 output_path = '/home/mabagar/dotfiles/.config/niri/colors.kdl'
 
+[templates.emacs]
+input_path = '~/dotfiles/.config/matugen/templates/adaptive-theme.el'
+output_path = '/home/mabagar/.config/emacs-vanilla/themes/adaptive-theme.el'
+post_hook = """emacsclient --eval "(load-theme 'adaptive t)" || true"""
+
 [templates.fuzzel]
 input_path = '~/.config/matugen/templates/fuzzel.ini'
 output_path = '~/.config/fuzzel/fuzzel.ini'

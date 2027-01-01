@@ -15,7 +15,7 @@
 
 (defconst my/home-image
   (expand-file-name
-   "assets/molecular-monkey.svg"
+   "assets/ape-traits.svg"
    user-emacs-directory))
 
 (defconst my/molstar-url
@@ -57,14 +57,14 @@
 
 (defun my/home-buffer (&optional refresh)
   "Return the shared Home buffer using a personal Spleen profile."
-  (let ((spleen-title nil)
+  (let ((spleen-title t)
         (spleen-show-footer nil)
         (spleen-show-rules t)
         (spleen-layout 'two-column)
         (spleen-column-gap 6)
         (spleen-quit-key "q")
         (spleen-banner-image my/home-image)
-        (spleen-banner-image-width 240)
+        (spleen-banner-image-width 180)
         (spleen-sections
          '((("FILES"
              ("f" "Find file"      find-file)
@@ -73,7 +73,8 @@
              ("c" "Configuration"  my/home-config))
             ("WORKSPACE"
              ("n" "Roam notes"    org-roam-node-find)
-             ("t" "Remotes"    my/find-in-remotes))))))
+             ("t" "Terminal"    vterm)
+             ("s" "Remotes"    my/find-in-remotes))))))
     (spleen-buffer refresh)))
 
 (defun my/home (&optional refresh)
@@ -86,7 +87,6 @@
 (setq initial-buffer-choice #'my/home-buffer)
 
 (keymap-global-set "C-c h" #'my/home)
-(keymap-global-set "C-x B" #'my/switch-to-any-buffer)
 
 (provide 'home)
 #+end_src

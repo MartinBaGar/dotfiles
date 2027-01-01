@@ -64,28 +64,33 @@
   },
 	"battery": {
     "interval": 30,
+    "tooltip-format": "{capacity}% \n{time}",
     "states": {
-      "good": 80,
-      "medium": 60,
-      "low": 45,
-      "warning": 30,
+      "good": 66,
+      "medium": 33,
+      "low": 25,
       "critical": 15
     },
     "events": {
-		  "on-discharging-warning": "notify-send -u normal 'Low Battery'",
+		  "on-discharging-low": "notify-send -u low 'Low Battery'",
 		  "on-discharging-critical": "notify-send -u critical 'Very Low Battery'",
 		  "on-discharging": "notify-send -u normal 'Power Switch' Discharging",
-		  "on-charging": "notify-send -u normal 'Power Switch' Charging'"
+		  "on-charging": "notify-send -u normal 'Power Switch' Charging"
     },
-    "format": "{icon}",
-    "format-icons": {
-      "default": ["", "", "", "", ""],
-      "charging": [" 󰉁", " 󱐋", " 󱐋", " 󱐋", " 󱐋"]
-    }
+    "format": "󱊣",
+    "format-good": "󱊢",
+    "format-medium": "󱊡",
+    "format-low": "󱊡",
+    "format-critical": "󰂎",
+
+    "format-charging": "󱊦",
+    "format-charging-good": "󱊥",
+    "format-charging-medium": "󱊤",
+    "format-charging-low": "󱊤",
+    "format-charging-critical": "󰢟",
 	},
   "custom/notification": {
     "tooltip": true,
-    // "format": "<span size='16pt'>{icon}</span>",
     "format": "{icon}",
     "format-icons": {
       "notification": "󱅫",

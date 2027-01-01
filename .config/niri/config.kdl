@@ -47,6 +47,7 @@ layout {
     proportion 0.33
     proportion 0.5
     proportion 0.75
+    proportion 0.85
   }
 }
 
@@ -112,7 +113,7 @@ window-rule {
 
   open-floating false
   open-on-workspace "Browse"
-  default-column-width { proportion 0.8; }
+  default-column-width { proportion 0.85; }
 }
 
 // CODE
@@ -193,6 +194,7 @@ binds {
   Mod+D { spawn "niri" "msg" "action" "toggle-overview"; }
   Mod+Tab repeat=false { toggle-overview; }
   Mod+Shift+Colon { show-hotkey-overlay; }
+  Mod+Shift+O { toggle-window-rule-opacity; }
 
   // === Application Launchers / Scripts execution ===
   Mod+T hotkey-overlay-title="Open Terminal" { spawn "kitty"; }
