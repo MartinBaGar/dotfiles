@@ -30,11 +30,10 @@ profile docked {
     output $laptop enable mode 1920x1080@60 scale 1.3 position 0,0
 }
 
-profile TV {
-    output $tv1 enable mode 3840x2160@30 scale 3.5 position 0,0
-    # output $tv1 enable mode 1920x1080@60 scale 1.0 position 0,0
-    output $laptop enable mode 1920x1080@60 scale 1.5 position 0,0
-}
+# profile TV {
+#     output $tv1 enable mode 3840x2160@30 scale 3.5 position 0,0
+#     output $laptop enable mode 1920x1080@60 scale 1.5 position 0,0
+# }
 
 profile undocked {
     output $laptop enable scale 1.1 position 0,0
@@ -46,8 +45,8 @@ profile gaming {
 }
 
 profile gameTV {
+    output $tv1 enable mode 1920x1080@119.879 scale 1.3 position 0,0
     # output $tv1 enable mode 1920x1080@60 scale 1.0 position 0,0
-    output $tv1 enable mode 1920x1080@60 scale 1.5
     output $laptop enable mode 1920x1080@60 scale 1.5 position 0,0
 }
 
