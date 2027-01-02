@@ -27,6 +27,7 @@ needed.
 
 #+begin_src emacs-lisp
 (which-key-mode 1)
+(server-start)
 #+end_src
 
 #+begin_src emacs-lisp

@@ -91,7 +91,7 @@ Tab-bar faces are NOT touched: they come from the theme.
                 (unless (eq th 'user)
                   (disable-theme th)))))
 
-(load-theme 'spacegrey t)
+(load-theme 'adaptive t)
 #+end_src
 
 * Padding

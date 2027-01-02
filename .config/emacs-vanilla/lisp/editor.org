@@ -736,6 +736,39 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
     (browse-url (format url-template (url-hexify-string final-query)))))
 #+end_src
 
+* Searching
+#+begin_src emacs-lisp
+(defun my/meow-search-backward ()
+  "Search backward after a search or with no region; otherwise reverse selection."
+  (interactive)
+  (if (or (not (region-active-p))
+          (memq last-command '(meow-visit meow-search my/meow-search-backward)))
+      (meow-search -1)
+    (meow-reverse)))
+
+(defun my/consult-line-at-point ()
+  "Run `consult-line' pre-filled with region or symbol at point."
+  (interactive)
+  (let ((initial (if (use-region-p)
+                     (buffer-substring-no-properties (region-beginning) (region-end))
+                   (thing-at-point 'symbol t))))
+    (consult-line initial)))
+
+(defun my/consult-ripgrep-at-point ()
+  "Run `consult-ripgrep' in the project root with region or symbol at point."
+  (interactive)
+  (let ((initial (if (use-region-p)
+                     (buffer-substring-no-properties (region-beginning) (region-end))
+                   (thing-at-point 'symbol t))))
+    (consult-ripgrep nil initial)))
+
+(setq isearch-lazy-count t
+      lazy-count-prefix-format "(%s/%s) "
+      isearch-allow-scroll 'unlimited
+      isearch-wrap-pause 'no
+      search-whitespace-regexp ".*?")
+#+end_src
+
 * Meow
 #+begin_src emacs-lisp
 (use-package meow
@@ -801,6 +834,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
      '("L" . meow-right-expand)
      '("m" . meow-join)
      '("n" . meow-search)
+     '("N" . my/meow-search-backward)
      '("o" . meow-block)
      '("O" . meow-to-block)
      '("p" . meow-yank)
@@ -935,6 +969,29 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 	        "w" #'my/search-web-smart
 	        "d" #'consult-dash
 	        "D" #'dictionary-lookup-definition))
+
+  (setq my/search-map
+        (define-keymap
+          :name "Search"
+          ;; In-buffer
+          "s" #'consult-line
+          "S" #'my/consult-line-at-point
+          "v" #'meow-visit
+          "i" #'isearch-forward
+          "I" #'isearch-backward
+          "l" #'consult-line-multi      ; search across all open buffers
+          ;; Project / Files
+          "p" #'consult-ripgrep
+          "P" #'my/consult-ripgrep-at-point
+          "f" #'consult-find
+          "g" #'consult-git-grep
+          ;; Symbols / Structure / History
+          "o" #'consult-outline         ; org/markdown/code headings
+          "m" #'consult-imenu           ; functions, classes, definitions
+          "M" #'consult-imenu-multi
+          "r" #'consult-register
+          "k" #'consult-keep-lines
+          "u" #'consult-focus-lines))
   
   ;; `cons' (not a quoted list) so Meow evaluates the variable into the
   ;; actual keymap object rather than binding the bare symbol.
@@ -943,6 +1000,7 @@ With a prefix argument (e.g., C-u), forces a prompt to change the engine."
 			                    (cons "t" my/text-map)
 			                    (cons "z" my/fold-map)
 			                    (cons "f" my/file-map)
+			                    (cons "s" my/search-map)
 			                    (cons "u" my/ui-map)
 			                    (cons "l" my/lookup-map)
 			                    (cons "a" my/ai-map)
